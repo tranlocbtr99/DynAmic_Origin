@@ -144,6 +144,7 @@ class QuickReplyActivity : Activity() {
                 results.putCharSequence(ri.resultKey, text)
             }
             RemoteInput.addResultsToIntent(remoteInputs, fillIn, results)
+            RemoteInput.setResultsSource(fillIn, RemoteInput.SOURCE_FREE_FORM_INPUT)
             runCatching {
                 replyAction.actionIntent.send(this, 0, fillIn)
                 Toast.makeText(

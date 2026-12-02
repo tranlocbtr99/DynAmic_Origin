@@ -445,7 +445,7 @@ class NotificationCastListener : NotificationListenerService() {
                 // Anti-stuck watchdog: Reconcile active island cards against current activeNotifications.
                 val validCastIds = HashSet<Int>()
                 currentSbns?.forEach { sbn ->
-                    if (sbn.packageName != packageName && sbn.packageName !in SYSTEM_PKGS) {
+                    if (sbn.packageName != packageName && (sbn.packageName !in SYSTEM_PKGS || isUsefulSystemNotif(sbn))) {
                         validCastIds.add(IconCache.castIdFor(sbn))
                     }
                 }
@@ -492,7 +492,7 @@ class NotificationCastListener : NotificationListenerService() {
             val currentSbns = activeNotifications
             val validCastIds = HashSet<Int>()
             currentSbns?.forEach { sbn ->
-                if (sbn.packageName != packageName && sbn.packageName !in SYSTEM_PKGS) {
+                if (sbn.packageName != packageName && (sbn.packageName !in SYSTEM_PKGS || isUsefulSystemNotif(sbn))) {
                     validCastIds.add(IconCache.castIdFor(sbn))
                 }
             }

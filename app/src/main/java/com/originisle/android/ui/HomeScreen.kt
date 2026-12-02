@@ -689,7 +689,11 @@ fun HomeScreen(
                                 subtitle = Lang.s(context, "cast_notifications_subtitle"),
                             ) {
                                 castOn = it
-                                prefs.edit().putBoolean("cast_notifications", it).apply()
+                                prefs.edit()
+                                    .putBoolean("cast_notifications", it)
+                                    .putBoolean(LtmIslandHelper.MASTER_SWITCH, it)
+                                    .apply()
+                                if (!it) LtmIslandHelper.dismissIdleCard(context)
                                 if (it) PlaygroundService.keepAlive(context)
                                 PrivacyCard.refresh()
                                 FlashlightCard.refresh()
