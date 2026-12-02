@@ -104,6 +104,8 @@ class PlaygroundService : Service() {
     // Pending auto-dismiss timers, keyed by card id — only ever holds entries for non-live cards
     // (see readAndPost); a live card's id is simply never added here.
     private val autoDismissTasks = ConcurrentHashMap<Int, Runnable>()
+    // Pending delayed notificationManager.cancel() tasks, cancelled if a fresh post for the same id arrives.
+    private val pendingCancels = ConcurrentHashMap<Int, Runnable>()
     // Which card id currently occupies each scene. Only NAVIGATION is granted on most devices, so
     // every card shares it; vivo merges same-scene cards, so a new card must end the previous one
     // or it inherits stale fields (a ride ETA lingering under a flight card, etc.).
@@ -317,6 +319,8 @@ class PlaygroundService : Service() {
     private fun readAndPost(intent: Intent) {
         val id = intent.getIntExtra("id", -1)
         if (id == -1) return
+        // Cancel any stale delayed cancel from a previous dismissal of this same id
+        pendingCancels.remove(id)?.let { mainHandler.removeCallbacks(it) }
         if (!LtmIslandHelper.isIslandEnabled(this)) return
         if (id == 0xee84 && !LtmIslandHelper.isIdleCardEnabled(this)) return
         LtmIslandHelper.applyIdleCardText(this, intent)
@@ -702,10 +706,15 @@ class PlaygroundService : Service() {
 
         // ALWAYS explicitly end the SuperX island card with the end bundle on OriginOS
         endOrigin(id, scene)
-        mainHandler.postDelayed({
+        pendingCancels.remove(id)?.let { mainHandler.removeCallbacks(it) }
+        val cancelTask = Runnable {
+            pendingCancels.remove(id)
+            if (activeIds.contains(id)) return@Runnable
             notificationManager.cancel(OriginIslandConstants.SUPERX_TAG, id)
             notificationManager.cancel(id)
-        }, 350L)
+        }
+        pendingCancels[id] = cancelTask
+        mainHandler.postDelayed(cancelTask, 350L)
 
         // Only restore a remaining card if it is genuine ONGOING (e.g. music/live card), NOT a transient message
         val remainingId = activeIds.firstOrNull { it != 0xee84 && (originScenes[it] == scene || scene == "NAVIGATION") }

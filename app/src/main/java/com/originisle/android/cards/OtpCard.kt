@@ -70,7 +70,7 @@ object OtpCard {
             putExtra("ltmori_message_card", true)
             putExtra("is_liquid_glass_handled", bannerHandled)
             putExtra("oi_scene", "NAVIGATION")
-            putExtra("oi_template", OriginIslandConstants.TEMPLATE_BASE) // 4
+            putExtra("oi_template", OriginIslandConstants.TEMPLATE_BUTTONS) // 8 — shows Copy Code button clearly
             putExtra("oi_right_template", OriginIslandConstants.TEMPLATE_RIGHT_ISLAND_CAPSULE_TEXT) // 6
             putExtra("oi_light_color", "#FF34C759")
             putExtra("title", spaced(code))

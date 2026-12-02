@@ -60,6 +60,7 @@ fun OnboardingScreen(context: Context, prefs: SharedPreferences, onDone: () -> U
             android.content.pm.PackageManager.PERMISSION_GRANTED
     }
     val batteryOk = remember(tick.intValue) { isBatteryUnrestricted(context) }
+    val overlayOk = remember(tick.intValue) { Settings.canDrawOverlays(context) }
     val accGranted = remember(tick.intValue) {
         com.aikeybridge.guard.BankGuard.isAccessibilityOn(context) || com.aikeybridge.guard.BankGuard.bankDisabledByUs
     }
@@ -115,6 +116,24 @@ fun OnboardingScreen(context: Context, prefs: SharedPreferences, onDone: () -> U
 
                 GroupDivider()
                 OnboardingRow(
+                    icon = IsleIcons.Sparkles,
+                    tile = IsleColors.TilePurple,
+                    title = "Hiển thị trên ứng dụng khác (Kính Lỏng)",
+                    description = "Cần thiết để bung thẻ thông báo Kính Lỏng iOS mượt mà trên mọi ứng dụng.",
+                    granted = overlayOk,
+                    mandatory = false,
+                ) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:${context.packageName}"),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
+                GroupDivider()
+                OnboardingRow(
                     icon = IsleIcons.Grid,
                     tile = IsleColors.TileTeal,
                     title = "Dịch vụ Trợ năng (Accessibility)",
@@ -163,7 +182,12 @@ fun OnboardingScreen(context: Context, prefs: SharedPreferences, onDone: () -> U
             PillButton(
                 if (notifGranted) "Tiếp tục vào ứng dụng" else "Cần cấp quyền truy cập thông báo để tiếp tục",
                 onClick = {
-                    prefs.edit().putBoolean("onboarding_done", true).apply()
+                    prefs.edit()
+                        .putBoolean("onboarding_done", true)
+                        .putBoolean("cast_notifications", true)
+                        .putBoolean(LtmIslandHelper.MASTER_SWITCH, true)
+                        .apply()
+                    com.originisle.android.island.PlaygroundService.keepAlive(context)
                     onDone()
                 },
                 enabled = notifGranted,

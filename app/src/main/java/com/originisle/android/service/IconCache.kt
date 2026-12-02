@@ -1,5 +1,6 @@
 package com.originisle.android.service
 
+import android.app.Notification
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.media.session.MediaController
@@ -18,6 +19,7 @@ object IconCache {
     val activeSmallIcons = ConcurrentHashMap<Int, Icon>()
     val activeLargeIcons = ConcurrentHashMap<Int, Icon>()
     val activeLargeBitmaps = ConcurrentHashMap<Int, Bitmap>()
+    val activeReplyActions = ConcurrentHashMap<Int, Notification.Action>()
 
     /** Deterministic, stable cast id per notification key (band 20000-29999). */
     fun castIdFor(sbn: StatusBarNotification): Int =
@@ -29,5 +31,6 @@ object IconCache {
         activeSmallIcons.remove(id)
         activeLargeIcons.remove(id)
         activeLargeBitmaps.remove(id)
+        activeReplyActions.remove(id)
     }
 }

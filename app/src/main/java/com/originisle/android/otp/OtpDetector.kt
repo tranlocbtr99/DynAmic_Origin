@@ -16,23 +16,26 @@ object OtpDetector {
 
     /**
      * Compiled with [Pattern.UNICODE_CHARACTER_CLASS] so `\b` and `\w` properly recognize
-     * Vietnamese accented characters ("mã", "xác thực", "bảo mật", "đăng nhập").
+     * both Vietnamese accented ("mã xác thực", "mã bảo mật") and accentless bank SMS
+     * ("ma xac thuc", "smart otp", "ma bao mat", "ma dang nhap").
      */
     private val KEYWORD = Pattern.compile(
-        """\b(?:code|codes|otp|passcode|pin|verif\w*|one[- ]time|2fa|mfa|login|log[- ]in|sign[- ]in|""" +
+        """\b(?:code|codes|otp|smart\s*otp|passcode|pin|verif\w*|one[- ]time|2fa|mfa|login|log[- ]in|sign[- ]in|""" +
             """authenticat\w*|confirm\w*|c[oó]digo|codice|kod|bestätigung\w*|v[ée]rification|""" +
-            """verificaci[oó]n|verifica|password|mã|xác\s*(?:thực|nhận|minh)|bảo\s*mật|đăng\s*nhập)\b|验证码|認証|인증""",
+            """verificaci[oó]n|verifica|password|""" +
+            """mã|ma\s+(?:otp|xac\s*(?:thuc|nhan|minh)|bao\s*mat|dang\s*nhap|gd)|""" +
+            """xác\s*(?:thực|nhận|minh)|xac\s*(?:thuc|nhan|minh)|bảo\s*mật|bao\s*mat|đăng\s*nhập|dang\s*nhap)\b|验证码|認証|인증""",
         Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CHARACTER_CLASS,
     ).toRegex()
 
     /**
      * 4–8 digits, or two groups of 3–4 split by a space/dash ("123 456", "123-456"), optionally
-     * with Google's "G-" prefix. Not part of a longer number, a decimal, a time, a price, a
-     * percentage or a phone number.
+     * with Google's "G-" prefix. Excludes account numbers ("TK 10293847"), decimals, times,
+     * prices, percentages, durations ("60s", "5 phut"), and phone numbers.
      */
     private val CANDIDATE = Regex(
-        """(?<![\d.,:/#+€$£¥-])(?<!\d[ -])(?:G-)?(\d{3,4}[ -]\d{3,4}|\d{4,8})""" +
-            """(?!\d|[.,:]\d|[ -]\d|\s?[%€$£¥đ₫]|\s?(?:EUR|USD|GBP|CHF|VND|VNĐ)\b)""",
+        """(?<![\d.,:/#+€$£¥-])(?<!\d[ -])(?<!\b(?:TK|STK|SD|GD)\s)(?:G-)?(\d{3,4}[ -]\d{3,4}|\d{4,8})""" +
+            """(?!\d|[.,:]\d|[ -]\d|\s?[%€$£¥đ₫]|\s?(?:EUR|USD|GBP|CHF|VND|VNĐ|s|sec|min|phut|phút)\b)""",
         RegexOption.IGNORE_CASE,
     )
 

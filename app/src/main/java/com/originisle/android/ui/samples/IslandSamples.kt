@@ -23,6 +23,13 @@ object IslandSamples {
     val all: List<OriginSample> = listOf(
         // --- 1. IDLE & LIVE WIDGET PRESETS ---
         OriginSample(
+            name = "Đồng hồ + Pin",
+            summary = "Hiển thị giờ hiện tại bên trái, % pin gọn bên phải (0 hao pin)",
+            preview = IslandPreview(R.drawable.ic_transparent, "11:08", IslandPreview.Right.Capsule("84%")),
+        ) { ctx ->
+            setIdlePreset(ctx, "clock_battery")
+        },
+        OriginSample(
             name = "Chấm tròn (Dot)",
             summary = "Chấm tròn nhỏ gọn thanh lịch trên đảo",
             preview = IslandPreview(R.drawable.ic_transparent, "", IslandPreview.Right.None),
@@ -333,7 +340,7 @@ object IslandSamples {
             putExtra("oi_dismiss_when_kill", true)
             configure()
         }
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
     }
 
     private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(

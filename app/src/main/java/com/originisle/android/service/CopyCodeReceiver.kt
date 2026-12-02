@@ -26,8 +26,14 @@ class CopyCodeReceiver : BroadcastReceiver() {
             }
         }
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
-        Toast.makeText(context, "Code copied", Toast.LENGTH_SHORT).show()
+        val isVi = com.originisle.android.ui.Lang.isVi(context)
+        Toast.makeText(
+            context,
+            if (isVi) "Đã sao chép mã: $code" else "Copied code: $code",
+            Toast.LENGTH_SHORT,
+        ).show()
 
+        com.originisle.android.banner.LiquidGlassBannerManager.dismiss()
         val id = intent.getIntExtra("cast_id", -1)
         if (id != -1) OtpCard.cancel(context, id)
     }

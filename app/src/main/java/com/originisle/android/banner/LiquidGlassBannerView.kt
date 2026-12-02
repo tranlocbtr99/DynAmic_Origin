@@ -56,11 +56,13 @@ class LiquidGlassBannerView @JvmOverloads constructor(
     private var countBadgeView: TextView
     private var timeView: TextView
     private var messageView: TextView
+    private var thumbnailView: ImageView
     private var actionsRow: LinearLayout
 
     private var contentIntent: PendingIntent? = null
     private var targetPackage: String? = null
     var onDismissRequested: (() -> Unit)? = null
+    var onTouchHoldChanged: ((Boolean) -> Unit)? = null
 
     private var touchDownTime = 0L
     private var touchStartX = 0f
@@ -192,6 +194,22 @@ class LiquidGlassBannerView @JvmOverloads constructor(
         }
         textContainer.addView(messageView)
         topRow.addView(textContainer)
+
+        // 2b. Optional Image Thumbnail Preview (e.g. Zalo/Messenger photo message)
+        thumbnailView = ImageView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dpI(42f), dpI(42f)).apply {
+                marginStart = dpI(10f)
+            }
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(10f))
+                }
+            }
+            visibility = View.GONE
+        }
+        topRow.addView(thumbnailView)
         outerCol.addView(topRow)
 
         // 3. Optional Quick Action Pills Row
@@ -229,6 +247,7 @@ class LiquidGlassBannerView @JvmOverloads constructor(
         packageName: String? = null,
         actions: List<Notification.Action> = emptyList(),
         coalesceCount: Int = 1,
+        thumbnailBitmap: Bitmap? = null,
     ) {
         this.contentIntent = pi
         this.targetPackage = packageName
@@ -236,6 +255,13 @@ class LiquidGlassBannerView @JvmOverloads constructor(
         messageView.text = message
         val isVi = com.originisle.android.ui.Lang.isVi(context)
         timeView.text = if (isVi) "bây giờ" else "now"
+
+        if (thumbnailBitmap != null && !thumbnailBitmap.isRecycled) {
+            thumbnailView.setImageBitmap(thumbnailBitmap)
+            thumbnailView.visibility = View.VISIBLE
+        } else {
+            thumbnailView.visibility = View.GONE
+        }
 
         if (coalesceCount > 1) {
             countBadgeView.text = "+${coalesceCount - 1}"
@@ -340,25 +366,32 @@ class LiquidGlassBannerView @JvmOverloads constructor(
                 touchStartX = event.rawX
                 touchStartY = event.rawY
                 isDragging = false
+                onTouchHoldChanged?.invoke(true)
                 animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).start()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                val deltaX = event.rawX - touchStartX
                 val deltaY = event.rawY - touchStartY
-                if (deltaY < -dp(6f)) {
+                if (Math.abs(deltaX) > dp(10f) && Math.abs(deltaX) > Math.abs(deltaY)) {
+                    isDragging = true
+                    translationX = deltaX
+                    alpha = (1f - (Math.abs(deltaX) / dp(180f))).coerceIn(0.25f, 1f)
+                } else if (deltaY < -dp(6f)) {
                     isDragging = true
                     translationY = deltaY
                 }
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                onTouchHoldChanged?.invoke(false)
                 animate().scaleX(1.0f).scaleY(1.0f).setDuration(120).start()
                 val deltaX = event.rawX - touchStartX
                 val deltaY = event.rawY - touchStartY
                 val totalDist = Math.hypot(deltaX.toDouble(), deltaY.toDouble()).toFloat()
                 val elapsed = System.currentTimeMillis() - touchDownTime
 
-                if (isDragging && deltaY < -dp(20f)) {
+                if (isDragging && (deltaY < -dp(20f) || Math.abs(deltaX) > dp(64f))) {
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onDismissRequested?.invoke()
                 } else if (elapsed < 800 && totalDist < (touchSlop * 2.5f).coerceAtLeast(dp(28f))) {
@@ -366,12 +399,13 @@ class LiquidGlassBannerView @JvmOverloads constructor(
                     executeTapAction()
                     onDismissRequested?.invoke()
                 } else {
-                    animate().translationY(0f).setDuration(180).start()
+                    animate().translationX(0f).translationY(0f).alpha(1f).setDuration(180).start()
                 }
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
-                animate().scaleX(1.0f).scaleY(1.0f).translationY(0f).setDuration(120).start()
+                onTouchHoldChanged?.invoke(false)
+                animate().scaleX(1.0f).scaleY(1.0f).translationX(0f).translationY(0f).alpha(1f).setDuration(120).start()
                 return true
             }
         }

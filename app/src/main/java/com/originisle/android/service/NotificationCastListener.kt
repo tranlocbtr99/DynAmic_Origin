@@ -158,14 +158,75 @@ class NotificationCastListener : NotificationListenerService() {
         @Volatile
         private var lastRebindAt = 0L
 
-        /** Framework/system packages whose notifications are noise on the island. */
+        /** Framework/system packages whose notifications are background noise on Vivo OriginOS. */
         private val SYSTEM_PKGS = setOf(
             "android",
             "com.android.systemui",
             "com.android.shell",
             "com.vivo.upslide",
             "com.vivo.smartmultiwindow",
+            "com.vivo.abe",
+            "com.vivo.pem",
+            "com.iqoo.powersaving",
+            "com.vivo.daemonService",
+            "com.vivo.pushservice",
+            "com.bbk.updater",
+            "com.vivo.appstore",
+            "com.vivo.weather.provider",
         )
+
+        /** Keywords identifying useful system notifications (Screen Recording, Hotspot, Low Battery). */
+        private val USEFUL_SYSTEM_KEYWORDS = listOf(
+            "screen record", "recording screen", "ghi màn hình", "đang ghi màn hình",
+            "hotspot", "điểm phát sóng", "chia sẻ mạng",
+            "low battery", "pin yếu", "battery is low",
+        )
+
+        /** Promotional/ad keywords from bank & wallet apps that must NOT be parsed as real transactions. */
+        private val PAYMENT_PROMO_WORDS = listOf(
+            "vay tiêu dùng", "vay nhanh", "lãi suất", "ưu đãi", "hoàn tiền lên đến",
+            "mở thẻ", "trúng thưởng", "voucher", "giảm giá", "khuyến mãi", "tặng ngay",
+            "cashback up to", "loan", "promo", "discount",
+        )
+
+        /** Signed transaction amount ("+500.000 VND", "-150,000đ") prioritized over balance figures. */
+        private val SIGNED_AMOUNT = Regex(
+            """[+-]\s?(?:[€$£¥₫]|\b(?:EUR|USD|GBP|CHF|VND|VNĐ)\b)?\s?\d[\d.,]*\s?(?:[€$£¥₫đ]|\b(?:EUR|USD|GBP|CHF|VND|VNĐ)\b)""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        private val INCOMING_WORDS = listOf(
+            "nhận được", "cộng tiền", "đã nhận", "you received", "credited", "reçu", "tiền vào",
+        )
+
+        internal data class PaymentInfo(val amount: String, val merchant: String, val isIncoming: Boolean)
+
+        internal fun parsePaymentText(pkg: String, title: String, text: String, big: String): PaymentInfo? {
+            val hay = "$title $text $big"
+            val lower = hay.lowercase()
+            // Ignore promotional / loan / voucher ads from banks & wallets
+            if (PAYMENT_PROMO_WORDS.any { lower.contains(it) }) return null
+
+            // Prioritize signed transaction amount ("+500.000 VND", "-150,000đ") over balance numbers
+            val signedMatch = SIGNED_AMOUNT.find(hay)?.value?.trim()
+            val amount = signedMatch ?: AMOUNT.find(hay)?.value?.trim()
+            val known = pkg in PAYMENT_APPS
+            val hasVerb = PAYMENT_WORDS.any { lower.contains(it) }
+            val isPayment = (known && (amount != null || hasVerb)) || (hasVerb && amount != null)
+            if (!isPayment) return null
+
+            val isIncoming = when {
+                amount?.startsWith("+") == true -> true
+                amount?.startsWith("-") == true -> false
+                INCOMING_WORDS.any { lower.contains(it) } -> true
+                else -> false
+            }
+
+            val titleIsAmount = amount != null && title.contains(amount)
+            val merchant = (if (titleIsAmount || title.isBlank()) text else title)
+                .trim().ifBlank { if (isIncoming) "Nhận tiền" else "Thanh toán" }.take(44)
+            return PaymentInfo(amount.orEmpty(), merchant, isIncoming)
+        }
 
         /** Score apps whose live-match notifications get parsed into a football card with crests. */
         private val SCORE_APPS = setOf(
@@ -560,8 +621,8 @@ class NotificationCastListener : NotificationListenerService() {
             cleanUpRejectedSuperX(sbn)
             return
         }
-        // Skip framework/system notifications (USB-debug banner, system UI, etc.) — noise on the island.
-        if (sbn.packageName in SYSTEM_PKGS) return
+        // Skip framework/system noise, EXCEPT genuinely useful system alerts (Screen Recording, Hotspot, Low Battery).
+        if (sbn.packageName in SYSTEM_PKGS && !isUsefulSystemNotif(sbn)) return
         // A group summary ("3 new messages") stays active alongside the individual notifications it
         // summarizes — casting both means the same event shows up on the island twice (Gmail is the
         // common case). The individual notifications carry the actual content, so skip the summary.
@@ -909,33 +970,20 @@ class NotificationCastListener : NotificationListenerService() {
     private fun matchCastId(home: String, away: String): Int =
         ("$home|$away".lowercase().hashCode() and Int.MAX_VALUE) % 5000 + 30000
 
+    private fun isUsefulSystemNotif(sbn: StatusBarNotification): Boolean {
+        if (sbn.packageName != "android" && sbn.packageName != "com.android.systemui") return false
+        val hay = notificationText(sbn).lowercase()
+        return USEFUL_SYSTEM_KEYWORDS.any { hay.contains(it) }
+    }
+
     // --- payments -----------------------------------------------------------------
 
-    private data class PaymentInfo(val amount: String, val merchant: String)
-
-    /**
-     * Decide whether a notification is a payment, and pull the amount + merchant out of it.
-     * A payment is either a known wallet/bank app carrying an amount or a payment verb, or *any*
-     * app whose text pairs a payment verb with a currency amount.
-     */
     private fun detectPayment(sbn: StatusBarNotification): PaymentInfo? {
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(NotificationCompat.EXTRA_TITLE)?.toString().orEmpty()
         val text = extras.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString().orEmpty()
         val big = extras.getCharSequence(NotificationCompat.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        val hay = "$title $text $big"
-
-        val amount = AMOUNT.find(hay)?.value?.trim()
-        val known = sbn.packageName in PAYMENT_APPS
-        val hasVerb = PAYMENT_WORDS.any { hay.contains(it, ignoreCase = true) }
-        val isPayment = (known && (amount != null || hasVerb)) || (hasVerb && amount != null)
-        if (!isPayment) return null
-
-        // Merchant: if the title itself is the amount (or empty), the payee is usually in the body.
-        val titleIsAmount = amount != null && title.contains(amount)
-        val merchant = (if (titleIsAmount || title.isBlank()) text else title)
-            .trim().ifBlank { "Payment" }.take(40)
-        return PaymentInfo(amount.orEmpty(), merchant)
+        return parsePaymentText(sbn.packageName, title, text, big)
     }
 
     private fun castPayment(sbn: StatusBarNotification, info: PaymentInfo) {
@@ -945,7 +993,17 @@ class NotificationCastListener : NotificationListenerService() {
             Icon.createWithResource(sbn.packageName, ai.icon)
         }.getOrNull()
         val click = sbn.notification.contentIntent ?: fallbackClickIntent(applicationContext, sbn.packageName)
-        PaymentCard.post(applicationContext, id, appIcon, info.amount, info.merchant, appLabel(sbn.packageName), click)
+        PaymentCard.post(
+            context = applicationContext,
+            id = id,
+            appIcon = appIcon,
+            amount = info.amount,
+            merchant = info.merchant,
+            appLabel = appLabel(sbn.packageName),
+            clickResp = click,
+            isIncoming = info.isIncoming,
+            packageName = sbn.packageName,
+        )
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {

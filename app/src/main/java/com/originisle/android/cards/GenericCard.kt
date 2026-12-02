@@ -101,9 +101,12 @@ object GenericCard {
         // Per-app styling: map known apps (Google Pay/Wallet/Maps …) to a nicer card + chip.
         val style = styleFor(sbn.packageName, title, "$text $bigText $subText")
         val isMaps = sbn.packageName == "com.google.android.apps.maps"
-        // Maps: keep the maneuver (title) on the left and the distance/ETA (text) in the pill,
-        // so the next turn is visible without expanding the card.
-        val finalChip = if (isMaps) text.ifBlank { chip } else style?.chip ?: chip
+        val rideChip = extractRideChip(sbn.packageName, "$title $text $bigText $subText")
+        val finalChip = when {
+            isMaps -> text.ifBlank { chip }
+            !rideChip.isNullOrBlank() -> rideChip
+            else -> style?.chip ?: chip
+        }
         // The island's progress ring (right-template 2) has NO content key — buildBundle writes
         // progressValue/colors and nothing else — so routing a card there DISCARDS oi_right_content
         // entirely. Only take the ring when the chip is nothing more than the percentage the ring
@@ -234,23 +237,89 @@ object GenericCard {
                         ?.let { putExtra("oi_progress_indicator", it) }
                     segmentColor(extras)?.let { putExtra("oi_progress_color", it) }
                 }
-                // Calls with actions get the buttons template; normal notifications with 2+ buttons get a row.
+                // Calls or any notification with usable actions get the buttons template.
                 isCall && buttons.isNotEmpty() -> putExtra("oi_template", OriginIslandConstants.TEMPLATE_BUTTONS) // 8
-                buttons.size >= 2 -> putExtra("oi_template", OriginIslandConstants.TEMPLATE_BUTTONS) // 8
+                buttons.isNotEmpty() -> putExtra("oi_template", OriginIslandConstants.TEMPLATE_BUTTONS) // 8
             }
         }
         PlaygroundService.safeStart(context, intent)
     }
 
-    /** [usableActions], always enabled for calls, or none while the "Action buttons" switch is off. */
+    private val RIDE_PKGS = setOf(
+        "com.grabtaxi.passenger",
+        "com.be.user",
+        "com.gsm.customer",
+        "com.shopee.vn",
+        "com.gojek.app",
+    )
+    private val PLATE_REGEX = Regex("""\b\d{2}[A-Z]{1,2}\d?[-.\s]?\d{3,5}(?:\.\d{2})?\b""")
+    private val ETA_REGEX = Regex("""\b(\d{1,2}\s*(?:phút|phut|min|mins|p))\b""", RegexOption.IGNORE_CASE)
+
+    /** Extracts ETA ("3 phút") or license plate ("59A-123.45") for Vietnamese ride-hailing/delivery apps. */
+    internal fun extractRideChip(pkg: String, hay: String): String? {
+        if (pkg !in RIDE_PKGS) return null
+        ETA_REGEX.find(hay)?.groupValues?.getOrNull(1)?.let { return it.trim() }
+        PLATE_REGEX.find(hay)?.value?.let { return it.trim().take(10) }
+        return null
+    }
+
+    /** [usableActions], always enabled for calls (including CallStyle extras), or none when off. */
     internal fun shownActions(context: Context, n: Notification): List<Notification.Action> {
         val isCall = n.category == NotificationCompat.CATEGORY_CALL ||
             n.extras.getString(NotificationCompat.EXTRA_TEMPLATE) == "android.app.Notification\$CallStyle"
-        return if (isCall || context.getSharedPreferences(PREFS_NAME, 0).getBoolean("cast_show_actions", true)) {
+        if (isCall) {
+            val callStyleActions = extractCallActions(context, n)
+            if (callStyleActions.isNotEmpty()) return callStyleActions
+            return usableActions(n)
+        }
+        return if (context.getSharedPreferences(PREFS_NAME, 0).getBoolean("cast_show_actions", true)) {
             usableActions(n)
         } else {
             emptyList()
         }
+    }
+
+    /**
+     * Extracts Answer / Decline / Hang Up buttons from Android 12+ Notification.CallStyle extras
+     * (`android.answerIntent`, `android.declineIntent`, `android.hangUpIntent`), which many
+     * modern dialers and VoIP apps populate instead of `Notification.actions`.
+     */
+    private fun extractCallActions(context: Context, n: Notification): List<Notification.Action> {
+        val extras = n.extras ?: return emptyList()
+        val isVi = com.originisle.android.ui.Lang.isVi(context)
+        val result = ArrayList<Notification.Action>()
+        val answerPi = extras.getParcelable("android.answerIntent", android.app.PendingIntent::class.java)
+        val declinePi = extras.getParcelable("android.declineIntent", android.app.PendingIntent::class.java)
+        val hangUpPi = extras.getParcelable("android.hangUpIntent", android.app.PendingIntent::class.java)
+
+        if (answerPi != null) {
+            result.add(
+                Notification.Action.Builder(
+                    Icon.createWithResource(context, R.drawable.ic_call),
+                    if (isVi) "Trả lời" else "Answer",
+                    answerPi,
+                ).build(),
+            )
+        }
+        if (declinePi != null) {
+            result.add(
+                Notification.Action.Builder(
+                    Icon.createWithResource(context, R.drawable.ic_call),
+                    if (isVi) "Từ chối" else "Decline",
+                    declinePi,
+                ).build(),
+            )
+        }
+        if (hangUpPi != null) {
+            result.add(
+                Notification.Action.Builder(
+                    Icon.createWithResource(context, R.drawable.ic_call),
+                    if (isVi) "Cúp máy" else "Hang up",
+                    hangUpPi,
+                ).build(),
+            )
+        }
+        return result
     }
 
     /**

@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -40,9 +41,20 @@ object LiquidGlassBannerManager {
     private var activeView: LiquidGlassBannerView? = null
     private var activePkg: String? = null
     private var coalesceCount: Int = 1
+    private var lastDurationMs: Long = DEFAULT_DURATION_MS
     private var windowManager: WindowManager? = null
     private var autoDismissRunnable: Runnable? = null
     private var isDismissing = false
+
+    fun pauseAutoDismiss() {
+        autoDismissRunnable?.let { mainHandler.removeCallbacks(it) }
+    }
+
+    fun resumeAutoDismiss() {
+        if (activeView != null && !isDismissing) {
+            scheduleAutoDismiss(lastDurationMs)
+        }
+    }
 
     fun isBannerEnabled(context: Context): Boolean {
         if (!Settings.canDrawOverlays(context)) return false
@@ -61,6 +73,7 @@ object LiquidGlassBannerManager {
         contentIntent: PendingIntent? = null,
         packageName: String? = null,
         actions: List<Notification.Action> = emptyList(),
+        thumbnailBitmap: Bitmap? = null,
         durationMs: Long = -1L,
         forceShowForPreview: Boolean = false,
     ) {
@@ -78,6 +91,7 @@ object LiquidGlassBannerManager {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val resolvedDuration = if (durationMs > 0L) durationMs
         else prefs.getLong("liquid_glass_duration_ms", DEFAULT_DURATION_MS).coerceIn(2500L, 10_000L)
+        lastDurationMs = resolvedDuration
 
         mainHandler.post {
             try {
@@ -91,6 +105,7 @@ object LiquidGlassBannerManager {
                     contentIntent,
                     packageName,
                     actions,
+                    thumbnailBitmap,
                     resolvedDuration,
                 )
             } catch (t: Throwable) {
@@ -109,6 +124,7 @@ object LiquidGlassBannerManager {
         contentIntent: PendingIntent?,
         packageName: String?,
         actions: List<Notification.Action>,
+        thumbnailBitmap: Bitmap?,
         durationMs: Long,
     ) {
         val wm = (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager) ?: return
@@ -126,7 +142,7 @@ object LiquidGlassBannerManager {
                 activePkg = packageName
             }
             // Already showing -> update content in-place with a subtle spring bounce
-            currentView.bind(title, text, appLabel, avatarIcon, appIcon, contentIntent, packageName, actions, coalesceCount)
+            currentView.bind(title, text, appLabel, avatarIcon, appIcon, contentIntent, packageName, actions, coalesceCount, thumbnailBitmap)
             currentView.animate()
                 .scaleX(1.03f).scaleY(1.03f)
                 .setDuration(110)
@@ -149,8 +165,11 @@ object LiquidGlassBannerManager {
         activePkg = packageName
 
         val bannerView = LiquidGlassBannerView(context)
-        bannerView.bind(title, text, appLabel, avatarIcon, appIcon, contentIntent, packageName, actions, coalesceCount)
+        bannerView.bind(title, text, appLabel, avatarIcon, appIcon, contentIntent, packageName, actions, coalesceCount, thumbnailBitmap)
         bannerView.onDismissRequested = { dismiss() }
+        bannerView.onTouchHoldChanged = { held ->
+            if (held) pauseAutoDismiss() else resumeAutoDismiss()
+        }
 
         val dm = context.resources.displayMetrics
         val (screenWidth, statusBarTop) = computeWindowMetrics(wm, context)

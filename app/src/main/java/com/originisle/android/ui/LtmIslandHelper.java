@@ -573,7 +573,7 @@ public final class LtmIslandHelper {
             intent.setAction("ACTION_CANCEL");
             intent.putExtra("id", 0xee84);
             intent.putExtra("oi_scene", "NAVIGATION");
-            owner.startService(intent);
+            com.originisle.android.island.PlaygroundService.Companion.safeStart(owner, intent);
         } catch (Throwable t) {
             Log.w(TAG, "dismissIdleCard error: " + t.getMessage());
         }
@@ -581,9 +581,9 @@ public final class LtmIslandHelper {
 
     static void setIslandEnabled(Context context, boolean enabled) {
         android.content.SharedPreferences prefs = idlePrefs(context);
-        android.content.SharedPreferences.Editor editor = prefs.edit().putBoolean(MASTER_SWITCH, enabled);
-        // Older master controls stored their on/off state in cast_notifications as well.
-        if (enabled && !prefs.getBoolean("cast_notifications", false)) editor.putBoolean("cast_notifications", true);
+        android.content.SharedPreferences.Editor editor = prefs.edit()
+                .putBoolean(MASTER_SWITCH, enabled)
+                .putBoolean("cast_notifications", enabled);
         editor.apply();
         if (enabled) {
             dispatch(context, serviceIntent(context, "ACTION_KEEPALIVE"));
@@ -602,11 +602,7 @@ public final class LtmIslandHelper {
     }
 
     private static void dispatch(Context context, Intent intent) {
-        try {
-            context.startService(intent);
-        } catch (IllegalStateException | SecurityException unavailable) {
-            Log.w(TAG, "Island service action unavailable: " + intent.getAction());
-        }
+        com.originisle.android.island.PlaygroundService.Companion.safeStart(context, intent);
     }
 
     static void dismissChargingLive(Context context) {
@@ -702,7 +698,7 @@ public final class LtmIslandHelper {
         android.content.SharedPreferences prefs =
                 sContext.getSharedPreferences("experimental_prefs", Context.MODE_PRIVATE);
         String preset = prefs.getString("ltm_idle_preset", "dot");
-        if (isMetricPreset(preset) || "date_earth".equals(preset) || "weather".equals(preset) || "weather_wave".equals(preset)) {
+        if (isMetricPreset(preset) || "date_earth".equals(preset) || "weather".equals(preset) || "weather_wave".equals(preset) || "clock_battery".equals(preset)) {
             startIdleTicker(sContext);
         } else {
             stopIdleTicker();
@@ -734,6 +730,10 @@ public final class LtmIslandHelper {
         if (!isIslandEnabled(sContext)) return;
         if (!isIdleCardEnabled(sContext)) return;
         if (hasOtherActiveCards(sContext)) return;
+        // Auto-hide idle card in landscape (gaming / fullscreen video) so it never blocks content
+        if (sContext.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            return;
+        }
         try {
             Class<?> ps = Class.forName("com.originisle.android.island.PlaygroundService");
             Intent intent = new Intent(sContext, ps);
@@ -778,7 +778,7 @@ public final class LtmIslandHelper {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             intent.putExtra("click_resp", pi);
             applyIdlePreset(sContext, intent);
-            sContext.startService(intent);
+            com.originisle.android.island.PlaygroundService.Companion.safeStart(sContext, intent);
         } catch (Throwable t) {
             Log.w(TAG, "postIdleCard error: " + t.getMessage());
         }
@@ -1281,9 +1281,29 @@ public final class LtmIslandHelper {
             // Only presets with live content need the refresh ticker; any other
             // preset must stop it, otherwise a previously started ticker keeps
             // re-posting the idle island forever.
-            boolean tickingPreset = isMetricPreset(preset) || "date_earth".equals(preset) || "weather".equals(preset) || "weather_wave".equals(preset);
+            boolean tickingPreset = isMetricPreset(preset) || "date_earth".equals(preset) || "weather".equals(preset) || "weather_wave".equals(preset) || "clock_battery".equals(preset);
             if (!tickingPreset) {
                 stopIdleTicker();
+            }
+
+            if ("clock_battery".equals(preset)) {
+                java.text.SimpleDateFormat timeFmt = new java.text.SimpleDateFormat("HH:mm", Locale.getDefault());
+                String timeStr = timeFmt.format(new java.util.Date());
+                int batLevel = -1;
+                try {
+                    BatteryManager bm = (BatteryManager) context.getSystemService(Context.BATTERY_SERVICE);
+                    if (bm != null) batLevel = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+                } catch (Throwable ignored) {}
+                String batStr = (batLevel >= 0 && batLevel <= 100) ? (batLevel + "%") : "";
+                intent.putExtra("title", timeStr + (batStr.isEmpty() ? "" : (" · " + batStr)));
+                intent.putExtra("text", "LTMori · " + timeStr);
+                intent.putExtra("oi_left_content", timeStr);
+                intent.putExtra("oi_right_template", 6); // CAPSULE_TEXT
+                intent.putExtra("oi_right_content", batStr);
+                intent.putExtra("status_chip_text", batStr);
+                intent.putExtra("oi_show_left_icon", false);
+                intent.putExtra("oi_show_right_icon", false);
+                return;
             }
 
             if (isMetricPreset(preset)) {

@@ -537,16 +537,24 @@ fun HomeScreen(
                         connected = connected,
                         onToggleCast = { enabled ->
                             castOn = enabled
-                            prefs.edit().putBoolean("cast_notifications", enabled).apply()
+                            prefs.edit()
+                                .putBoolean("cast_notifications", enabled)
+                                .putBoolean(LtmIslandHelper.MASTER_SWITCH, enabled)
+                                .apply()
                             if (enabled) {
                                 PlaygroundService.keepAlive(context)
                                 NotificationCastListener.forceRebind(context)
                                 NotificationCastListener.instance?.recastAll()
-                            } else if (!mediaOn) {
-                                PlaygroundService.safeStart(
-                                    context,
-                                    Intent(context, PlaygroundService::class.java).setAction(PlaygroundService.ACTION_STOP),
-                                )
+                                LtmIslandHelper.syncIdleTicker(context)
+                                LtmIslandHelper.updateIdlePreset(context)
+                            } else {
+                                LtmIslandHelper.dismissIdleCard(context)
+                                if (!mediaOn) {
+                                    PlaygroundService.safeStart(
+                                        context,
+                                        Intent(context, PlaygroundService::class.java).setAction(PlaygroundService.ACTION_STOP),
+                                    )
+                                }
                             }
                         },
                         onOpenActivity = onOpenActivity,

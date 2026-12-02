@@ -336,13 +336,36 @@ object OriginIslandBuilder {
                     // given, and with a system theme colour on, its button widget repaints any opaque
                     // fill AND any text that isn't #FFFFFF/#333333/#000000 in that colour, so near-black
                     // text on a near-white fill came out accent-on-accent and unreadable (#9).
-                    val textColor = if (!isDefaultColor(fgColor)) fgColor else Color.BLACK
-                    val btnColor = if (!isDefaultColor(bgColor)) bgColor else Color.WHITE
+                    val defaultTextColor = if (!isDefaultColor(fgColor)) fgColor else Color.BLACK
+                    val defaultBtnColor = if (!isDefaultColor(bgColor)) bgColor else Color.WHITE
+                    val btnColors = ArrayList<Int>(triples.size)
+                    val txtColors = ArrayList<Int>(triples.size)
+                    triples.forEach { (btnTitle, _, _) ->
+                        val lower = btnTitle.lowercase()
+                        when {
+                            lower.contains("trả lời") && (lower.contains("cuộc gọi") || triples.any { t ->
+                                val tl = t.first.lowercase()
+                                tl.contains("từ chối") || tl.contains("decline") || tl.contains("reject")
+                            }) || lower == "answer" || lower == "accept" || lower == "nghe máy" -> {
+                                btnColors.add(Color.parseColor("#FF34C759"))
+                                txtColors.add(Color.WHITE)
+                            }
+                            lower.contains("từ chối") || lower.contains("cúp máy") || lower.contains("kết thúc") ||
+                                lower == "decline" || lower == "reject" || lower == "hang up" || lower == "end call" -> {
+                                btnColors.add(Color.parseColor("#FFFF3B30"))
+                                txtColors.add(Color.WHITE)
+                            }
+                            else -> {
+                                btnColors.add(defaultBtnColor)
+                                txtColors.add(defaultTextColor)
+                            }
+                        }
+                    }
                     infos.putInt(C.BUNDLE_KEY_INFO_BTN_TYPE, 1)
                     infos.putStringArrayList(C.BUNDLE_KEY_INFO_BTN_TEXT_LIST, ArrayList(triples.map { it.first }))
                     infos.putParcelableArrayList(C.BUNDLE_KEY_INFO_BTN_ICON_LIST, ArrayList(triples.map { it.second }))
-                    infos.putIntegerArrayList(C.BUNDLE_KEY_INFO_BTN_TEXT_COLOR_LIST, ArrayList(triples.map { textColor }))
-                    infos.putIntegerArrayList(C.BUNDLE_KEY_INFO_BTN_COLOR_LIST, ArrayList(triples.map { btnColor }))
+                    infos.putIntegerArrayList(C.BUNDLE_KEY_INFO_BTN_TEXT_COLOR_LIST, txtColors)
+                    infos.putIntegerArrayList(C.BUNDLE_KEY_INFO_BTN_COLOR_LIST, btnColors)
                     infos.putParcelableArrayList(C.BUNDLE_KEY_INFO_BTN_CLICK_RESP_LIST, ArrayList(triples.map { it.third }))
                 }
             }

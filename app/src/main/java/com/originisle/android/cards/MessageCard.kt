@@ -1,5 +1,6 @@
 package com.originisle.android.cards
 
+import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -78,8 +79,44 @@ object MessageCard {
             if (isVi) "$appLabel · ${msg.count} tin nhắn mới" else "$appLabel · ${msg.count} new messages"
         } else appLabel
 
-        val buttons = if (maskContent) emptyList() else GenericCard.shownActions(context, n)
+        val baseButtons = if (maskContent) emptyList() else GenericCard.shownActions(context, n)
+        val buttons = ArrayList<Notification.Action>()
+        if (!maskContent) {
+            val remoteReply = n.actions?.firstOrNull { a ->
+                a.actionIntent != null && !a.remoteInputs.isNullOrEmpty()
+            }
+            if (remoteReply != null) {
+                IconCache.activeReplyActions[id] = remoteReply
+                val replyIntent = Intent(context, com.originisle.android.ui.QuickReplyActivity::class.java).apply {
+                    putExtra(com.originisle.android.ui.QuickReplyActivity.EXTRA_CAST_ID, id)
+                    putExtra(com.originisle.android.ui.QuickReplyActivity.EXTRA_SENDER, displayTitle)
+                    putExtra(com.originisle.android.ui.QuickReplyActivity.EXTRA_PREVIEW, displayBody)
+                    putExtra(com.originisle.android.ui.QuickReplyActivity.EXTRA_APP_LABEL, appLabel)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val replyPi = android.app.PendingIntent.getActivity(
+                    context,
+                    id + 50000,
+                    replyIntent,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+                )
+                buttons.add(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_chat),
+                        if (isVi) "Trả lời" else "Reply",
+                        replyPi,
+                    ).build(),
+                )
+            }
+            buttons.addAll(baseButtons)
+        }
+        val finalButtons = buttons.take(3)
         val clickIntent = n.contentIntent ?: fallbackClickIntent(context, sbn.packageName)
+
+        val pictureBmp = if (!maskContent) {
+            @Suppress("DEPRECATION")
+            n.extras.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)
+        } else null
 
         val bannerHandled = !maskContent && com.originisle.android.banner.LiquidGlassBannerManager.isBannerEnabled(context)
         if (bannerHandled) {
@@ -92,7 +129,8 @@ object MessageCard {
                 appIcon = appIcon,
                 contentIntent = clickIntent,
                 packageName = sbn.packageName,
-                actions = buttons,
+                actions = finalButtons,
+                thumbnailBitmap = pictureBmp,
             )
         }
 
@@ -107,7 +145,7 @@ object MessageCard {
             putExtra("is_liquid_glass_handled", bannerHandled)
             putExtra("oi_scene", "NAVIGATION")
             putExtra("oi_template",
-                if (buttons.size >= 2) OriginIslandConstants.TEMPLATE_BUTTONS // 8
+                if (finalButtons.isNotEmpty()) OriginIslandConstants.TEMPLATE_BUTTONS // 8
                 else OriginIslandConstants.TEMPLATE_BASE, // 4
             )
             putExtra("title", displayTitle)
@@ -144,7 +182,7 @@ object MessageCard {
             putExtra("icon_res", R.mipmap.ic_launcher_round)
             putExtra("when", n.`when`)
             putExtra("source_content_intent", clickIntent)
-            if (buttons.isNotEmpty()) putParcelableArrayListExtra("actions", ArrayList(buttons))
+            if (finalButtons.isNotEmpty()) putParcelableArrayListExtra("actions", ArrayList(finalButtons))
         }
         PlaygroundService.safeStart(context, intent)
     }
