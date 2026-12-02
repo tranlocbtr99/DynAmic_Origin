@@ -20,7 +20,7 @@ class OriginIsleApp : Application() {
         val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             val report = buildString {
-                appendLine("LTMori 3.3.0-beta3 (code 148)")
+                appendLine("LTMori 3.3.0-beta4 (code 149)")
                 appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
                 appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
                 appendLine("ROM: ${Build.DISPLAY}")

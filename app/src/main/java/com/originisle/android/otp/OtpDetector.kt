@@ -15,17 +15,19 @@ object OtpDetector {
     private const val MAX_DISTANCE = 60
 
     /**
-     * Compiled with [Pattern.UNICODE_CHARACTER_CLASS] so `\b` and `\w` properly recognize
-     * both Vietnamese accented ("mã xác thực", "mã bảo mật") and accentless bank SMS
-     * ("ma xac thuc", "smart otp", "ma bao mat", "ma dang nhap").
+     * Compiled without [Pattern.UNICODE_CHARACTER_CLASS] (unsupported on Android ART/ICU — throws
+     * IllegalArgumentException at <clinit>). Uses explicit Unicode letter/digit lookarounds
+     * (`\p{L}`, `\p{N}`) with [Pattern.UNICODE_CASE] so both Vietnamese accented ("Mã xác thực",
+     * "ĐĂNG NHẬP", "mã bảo mật") and accentless bank SMS ("ma xac thuc", "smart otp", "ma bao mat")
+     * match identically on Android 14–17 and desktop JVM.
      */
     private val KEYWORD = Pattern.compile(
-        """\b(?:code|codes|otp|smart\s*otp|passcode|pin|verif\w*|one[- ]time|2fa|mfa|login|log[- ]in|sign[- ]in|""" +
-            """authenticat\w*|confirm\w*|c[oó]digo|codice|kod|bestätigung\w*|v[ée]rification|""" +
+        """(?<![\p{L}\p{N}_])(?:code|codes|otp|smart\s*otp|passcode|pin|verif[\p{L}\p{N}_]*|one[- ]time|2fa|mfa|login|log[- ]in|sign[- ]in|""" +
+            """authenticat[\p{L}\p{N}_]*|confirm[\p{L}\p{N}_]*|c[oó]digo|codice|kod|bestätigung[\p{L}\p{N}_]*|v[ée]rification|""" +
             """verificaci[oó]n|verifica|password|""" +
             """mã|ma\s+(?:otp|xac\s*(?:thuc|nhan|minh)|bao\s*mat|dang\s*nhap|gd)|""" +
-            """xác\s*(?:thực|nhận|minh)|xac\s*(?:thuc|nhan|minh)|bảo\s*mật|bao\s*mat|đăng\s*nhập|dang\s*nhap)\b|验证码|認証|인증""",
-        Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CHARACTER_CLASS,
+            """xác\s*(?:thực|nhận|minh)|xac\s*(?:thuc|nhan|minh)|bảo\s*mật|bao\s*mat|đăng\s*nhập|dang\s*nhap)(?![\p{L}\p{N}_])|验证码|認証|인증""",
+        Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE,
     ).toRegex()
 
     /**
@@ -35,7 +37,7 @@ object OtpDetector {
      */
     private val CANDIDATE = Regex(
         """(?<![\d.,:/#+€$£¥-])(?<!\d[ -])(?<!\b(?:TK|STK|SD|GD)\s)(?:G-)?(\d{3,4}[ -]\d{3,4}|\d{4,8})""" +
-            """(?!\d|[.,:]\d|[ -]\d|\s?[%€$£¥đ₫]|\s?(?:EUR|USD|GBP|CHF|VND|VNĐ|s|sec|min|phut|phút)\b)""",
+            """(?!\d|[.,:]\d|[ -]\d|\s?[%€$£¥đ₫]|\s?(?:EUR|USD|GBP|CHF|VND|VNĐ|s|sec|min|phut|phút)(?![\p{L}\p{N}_]))""",
         RegexOption.IGNORE_CASE,
     )
 

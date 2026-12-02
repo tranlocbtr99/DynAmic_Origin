@@ -23,6 +23,7 @@ class OtpDetectorTest {
     @Test fun vietnameseAccentlessVcb() = assertEquals("482913", OtpDetector.find("VCB: Ma xac thuc cua Quy khach la 482913 cho GD 500,000 VND"))
     @Test fun vietnameseAccentlessSmartOtp() = assertEquals("902184", OtpDetector.find("MB: Smart OTP 902184 hieu luc 60s"))
     @Test fun vietnameseAccountIgnored() = assertEquals("774120", OtpDetector.find("TK 10293847 - Ma OTP 774120"))
+    @Test fun vietnameseUppercaseAccented() = assertEquals("654321", OtpDetector.find("MÃ XÁC THỰC ĐĂNG NHẬP CỦA BẠN LÀ 654321"))
 
     @Test fun noKeyword() = assertNull(OtpDetector.find("Meet me at 1830 near gate 4"))
     @Test fun chatNumber() = assertNull(OtpDetector.find("I paid 1500 for the tickets"))
