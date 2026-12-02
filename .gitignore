@@ -20,3 +20,4 @@ keystore.properties
 
 .DS_Store
 *.p12
+ltmori-release.jks

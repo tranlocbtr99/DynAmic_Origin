@@ -31,11 +31,8 @@ android {
         applicationId = "com.autonavi.minimap"
         minSdk = 34
         targetSdk = 36
-        versionCode = 146
-        versionName = "3.3.0-beta1"
-        ndk {
-            abiFilters += "arm64-v8a"
-        }
+        versionCode = 147
+        versionName = "3.3.0"
     }
 
     signingConfigs {
@@ -45,8 +42,10 @@ android {
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
-                enableV1Signing = true
+                enableV1Signing = false
                 enableV2Signing = true
+                enableV3Signing = false
+                enableV4Signing = false
             }
         }
     }
