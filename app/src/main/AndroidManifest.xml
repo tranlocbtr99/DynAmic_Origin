@@ -49,6 +49,13 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
 
+        <activity
+            android:name=".ui.CrashReportActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
         <!-- Broadcast receiver that safely revives services on unlock, boot, power, and alarm -->
         <receiver
             android:name=".service.KeepAliveReceiver"

@@ -1,24 +1,52 @@
 package com.originisle.android
 
 import android.app.Application
+import android.content.Intent
+import android.os.Build
+import android.os.Process
 import androidx.appcompat.app.AppCompatDelegate
 import com.originisle.android.island.OriginIslandBuilder
 import com.originisle.android.service.NotificationCastListener
 import com.originisle.android.sports.SportsFeed
+import com.originisle.android.ui.CrashReportActivity
 import java.io.File
+import kotlin.system.exitProcess
 
 class OriginIsleApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        if (getProcessName().endsWith(":crash")) return
+
         val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            val report = buildString {
+                appendLine("LTMori 3.3.0-beta3 (code 148)")
+                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                appendLine("ROM: ${Build.DISPLAY}")
+                appendLine("Thread: ${thread.name}")
+                appendLine()
+                append(throwable.stackTraceToString())
+            }
             runCatching {
                 val outDir = getExternalFilesDir(null) ?: filesDir
-                File(outDir, "last_crash.txt").writeText(
-                    "Thread: ${thread.name}\n${throwable.stackTraceToString()}",
-                )
+                File(outDir, "last_crash.txt").writeText(report)
             }
-            prevHandler?.uncaughtException(thread, throwable)
+            val launched = runCatching {
+                val intent = Intent(this, CrashReportActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    putExtra(CrashReportActivity.EXTRA_REPORT, report.take(24_000))
+                }
+                startActivity(intent)
+                true
+            }.getOrDefault(false)
+
+            if (launched) {
+                Process.killProcess(Process.myPid())
+                exitProcess(10)
+            } else {
+                prevHandler?.uncaughtException(thread, throwable)
+            }
         }
         runCatching { AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES) }
         runCatching { SportsFeed.init(this) }
