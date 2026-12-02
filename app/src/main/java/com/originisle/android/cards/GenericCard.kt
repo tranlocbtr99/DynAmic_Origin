@@ -143,6 +143,7 @@ object GenericCard {
             action = PlaygroundService.ACTION_START
             putExtra("id", id)
             putExtra("is_ongoing", isLive || isCall)
+            putExtra("ltmori_message_card", !isLive && !isCall)
             putExtra("is_liquid_glass_handled", bannerHandled)
             putExtra("oi_scene", "NAVIGATION")
             if (isCall) {

@@ -106,7 +106,7 @@ fun HomeScreen(
     var expandOnNotification by remember { mutableStateOf(prefs.getBoolean("cast_expand_on_notification", true)) }
     var notifBannerStyle by remember { mutableStateOf(prefs.getString("notif_banner_style", "liquid_glass") ?: "liquid_glass") }
     var liquidGlassTransparency by remember { mutableStateOf(prefs.getInt("liquid_glass_transparency", 65)) }
-    var hideFromShade by remember { mutableStateOf(prefs.getBoolean("cast_hide_from_shade", false)) }
+    var hideFromShade by remember { mutableStateOf(prefs.getBoolean("cast_hide_from_shade", true)) }
     var dedupSameApp by remember { mutableStateOf(prefs.getBoolean("cast_dedup_same_app", true)) }
     var dedupCooldown by remember { mutableStateOf(prefs.getInt("cast_dedup_cooldown_sec", 10)) }
     var ignoreSilent by remember { mutableStateOf(prefs.getBoolean("cast_ignore_silent", true)) }

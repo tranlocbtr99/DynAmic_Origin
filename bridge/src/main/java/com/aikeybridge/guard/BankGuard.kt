@@ -100,8 +100,11 @@ object BankGuard {
         "vn.com.sacombank.pay",            // Sacombank Pay
         "com.cake.android",                // CAKE by VPBank
         "vn.timo.app",                     // Timo Digital Bank
+        "com.vnid",                        // VNeID chính thức (Bộ Công An - Google Play)
         "vn.gov.bca.vneid",                // VNeID (Bộ Công An)
         "com.vnptit.vnp.vneid",            // VNeID (VNPT)
+        "com.gsm.customer",                // GreenSM / Xanh SM (Khách hàng)
+        "com.gsm.driver",                  // GreenSM / Xanh SM (Tài xế)
         "com.mservice.momotransfer",       // MoMo
         "vn.com.vng.zalopay",              // ZaloPay
         "com.vng.zalopay",                 // ZaloPay
@@ -152,7 +155,11 @@ object BankGuard {
             lower.contains("vietcombank") ||
             lower.contains("mbbank") ||
             lower.contains("mbmobile") ||
+            lower == "com.vnid" ||
             lower.contains("vneid") ||
+            lower.startsWith("com.gsm.") ||
+            lower.contains("greensm") ||
+            lower.contains("xanhsm") ||
             lower.contains("bidv") ||
             lower.contains("vietinbank") ||
             lower.contains("vpbank") ||

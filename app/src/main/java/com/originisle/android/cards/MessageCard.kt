@@ -103,6 +103,7 @@ object MessageCard {
             action = PlaygroundService.ACTION_START
             putExtra("id", id)
             putExtra("is_ongoing", false)
+            putExtra("ltmori_message_card", true)
             putExtra("is_liquid_glass_handled", bannerHandled)
             putExtra("oi_scene", "NAVIGATION")
             putExtra("oi_template",

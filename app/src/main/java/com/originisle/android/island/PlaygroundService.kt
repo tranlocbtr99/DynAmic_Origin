@@ -373,9 +373,10 @@ class PlaygroundService : Service() {
         )
         val lockscreenOptIn = getSharedPreferences(PREFS_NAME, 0)
             .getBoolean("cast_lockscreen_live_card", true)
-        val hideFromShade = getSharedPreferences(PREFS_NAME, 0).getBoolean("cast_hide_from_shade", false)
+        val hideFromShade = getSharedPreferences(PREFS_NAME, 0).getBoolean("cast_hide_from_shade", true)
+        val isMessageCard = intent.getBooleanExtra("ltmori_message_card", false)
         val displays = ((baseDisplays and OriginIslandConstants.DISPLAY_LOCKSCREEN.inv()) or
-            (if (lockscreenOptIn) OriginIslandConstants.DISPLAY_LOCKSCREEN else 0)).let {
+            (if (lockscreenOptIn && !(hideFromShade && isMessageCard)) OriginIslandConstants.DISPLAY_LOCKSCREEN else 0)).let {
             if (hideFromShade) it and OriginIslandConstants.DISPLAY_NOTIFICATION.inv() else it
         }
         val isIdleCard = (id == 0xee84) || intent.getBooleanExtra("oi_is_idle_ticker", false)
@@ -385,9 +386,8 @@ class PlaygroundService : Service() {
         val isUpdatingExisting = activeIds.contains(id)
         val expandOnNotif = getSharedPreferences(PREFS_NAME, 0).getBoolean("cast_expand_on_notification", true)
 
-        val showNotify = if (isIdleCard) false else (intent.getBooleanExtra("oi_show_notify", true) &&
-            !getSharedPreferences(PREFS_NAME, 0).getBoolean("cast_hide_from_shade", false))
-        val islandNotify = if (isIdleCard) false else intent.getBooleanExtra("oi_island_notify", false)
+        val showNotify = if (isIdleCard || hideFromShade) false else intent.getBooleanExtra("oi_show_notify", true)
+        val islandNotify = if (isIdleCard) false else (intent.getBooleanExtra("oi_island_notify", false) || hideFromShade)
         val islandShowTime = intent.getIntExtra("oi_island_show_time", 0)
 
         val hasOverlay = android.provider.Settings.canDrawOverlays(this)
