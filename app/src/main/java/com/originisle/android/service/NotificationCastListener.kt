@@ -617,6 +617,14 @@ class NotificationCastListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        try {
+            handleNotificationPosted(sbn)
+        } catch (t: Throwable) {
+            Log.e(TAG, "onNotificationPosted failed for ${sbn.packageName}", t)
+        }
+    }
+
+    private fun handleNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName) {
             cleanUpRejectedSuperX(sbn)
             return
@@ -653,7 +661,10 @@ class NotificationCastListener : NotificationListenerService() {
             template?.contains("MessagingStyle") == true ||
             (n.actions?.any { it.remoteInputs?.isNotEmpty() == true } == true)
 
-        val isCall = !isMessage && (
+        val isAssistantPkg = sbn.packageName == "com.google.android.googlequicksearchbox" ||
+            sbn.packageName == "com.google.android.apps.bard"
+
+        val isCall = !isMessage && !isAssistantPkg && (
             n.category == NotificationCompat.CATEGORY_CALL ||
             template == "android.app.Notification\$CallStyle" ||
             sbn.packageName in setOf(

@@ -198,7 +198,7 @@ public final class LtmIslandHelper {
             try {
                 Intent original = new Intent(sBaseIntent);
                 original.removeExtra("oi_force_show");
-                sContext.startService(original);
+                com.originisle.android.island.PlaygroundService.Companion.safeStart(sContext, original);
             } catch (RuntimeException unavailable) {
                 // The system may have stopped the card service.
             }
@@ -274,7 +274,7 @@ public final class LtmIslandHelper {
             Intent update = new Intent(sBaseIntent);
             update.removeExtra("oi_force_show");
             update.putExtra("text", line);
-            sContext.startService(update);
+            com.originisle.android.island.PlaygroundService.Companion.safeStart(sContext, update);
         } catch (Throwable t) {
             Log.w(TAG, "Failed to update lyric on Island: " + t.getMessage());
         }

@@ -288,9 +288,9 @@ object GenericCard {
         val extras = n.extras ?: return emptyList()
         val isVi = com.originisle.android.ui.Lang.isVi(context)
         val result = ArrayList<Notification.Action>()
-        val answerPi = extras.getParcelable("android.answerIntent", android.app.PendingIntent::class.java)
-        val declinePi = extras.getParcelable("android.declineIntent", android.app.PendingIntent::class.java)
-        val hangUpPi = extras.getParcelable("android.hangUpIntent", android.app.PendingIntent::class.java)
+        val answerPi = runCatching { extras.getParcelable("android.answerIntent", android.app.PendingIntent::class.java) }.getOrNull()
+        val declinePi = runCatching { extras.getParcelable("android.declineIntent", android.app.PendingIntent::class.java) }.getOrNull()
+        val hangUpPi = runCatching { extras.getParcelable("android.hangUpIntent", android.app.PendingIntent::class.java) }.getOrNull()
 
         if (answerPi != null) {
             result.add(

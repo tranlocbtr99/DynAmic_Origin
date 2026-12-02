@@ -141,9 +141,10 @@ object LiquidGlassBannerManager {
                 coalesceCount = 1
                 activePkg = packageName
             }
-            // Already showing -> update content in-place with a subtle spring bounce
+            // Already showing -> update content in-place and snap back cleanly if mid-drag
             currentView.bind(title, text, appLabel, avatarIcon, appIcon, contentIntent, packageName, actions, coalesceCount, thumbnailBitmap)
             currentView.animate()
+                .translationX(0f).translationY(0f).alpha(1f)
                 .scaleX(1.03f).scaleY(1.03f)
                 .setDuration(110)
                 .withEndAction {

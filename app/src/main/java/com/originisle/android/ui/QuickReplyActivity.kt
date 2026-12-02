@@ -14,6 +14,7 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -24,7 +25,8 @@ import com.originisle.android.service.IconCache
 /**
  * Translucent Liquid Glass Direct-Reply overlay activity anchored near the Dynamic Island.
  * Lets users reply directly to Zalo, Messenger, Telegram, WhatsApp, SMS notifications via
- * Android's [RemoteInput] without leaving their active app or game.
+ * Android's [RemoteInput] without leaving their active app or game — supporting both
+ * free-form typing and 1-tap quick reply chips.
  */
 class QuickReplyActivity : Activity() {
 
@@ -49,15 +51,28 @@ class QuickReplyActivity : Activity() {
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
         }
 
-        val castId = intent.getIntExtra(EXTRA_CAST_ID, -1)
-        val sender = intent.getStringExtra(EXTRA_SENDER).orEmpty()
-        val preview = intent.getStringExtra(EXTRA_PREVIEW).orEmpty()
-        val appLabel = intent.getStringExtra(EXTRA_APP_LABEL).orEmpty()
+        bindAndRender(intent)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) {
+            setIntent(intent)
+            bindAndRender(intent)
+        }
+    }
+
+    private fun bindAndRender(targetIntent: Intent) {
+        val castId = targetIntent.getIntExtra(EXTRA_CAST_ID, -1)
+        val sender = targetIntent.getStringExtra(EXTRA_SENDER).orEmpty()
+        val preview = targetIntent.getStringExtra(EXTRA_PREVIEW).orEmpty()
+        val appLabel = targetIntent.getStringExtra(EXTRA_APP_LABEL).orEmpty()
         val replyAction = IconCache.activeReplyActions[castId]
         val remoteInputs = replyAction?.remoteInputs
+        val replyPi = replyAction?.actionIntent
 
-        if (replyAction == null || remoteInputs.isNullOrEmpty()) {
-            val isVi = Lang.isVi(this)
+        val isVi = Lang.isVi(this)
+        if (replyAction == null || replyPi == null || remoteInputs.isNullOrEmpty()) {
             Toast.makeText(
                 this,
                 if (isVi) "Thông báo này không còn hỗ trợ trả lời nhanh" else "Quick reply is no longer available",
@@ -67,7 +82,6 @@ class QuickReplyActivity : Activity() {
             return
         }
 
-        val isVi = Lang.isVi(this)
         LiquidGlassBannerManager.dismiss()
 
         val root = FrameLayout(this).apply {
@@ -110,33 +124,8 @@ class QuickReplyActivity : Activity() {
             card.addView(sub)
         }
 
-        val inputRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(12f) }
-        }
-
-        val input = EditText(this).apply {
-            hint = if (isVi) "Nhập câu trả lời..." else "Type a reply..."
-            setHintTextColor(Color.parseColor("#8E8E96"))
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
-            imeOptions = EditorInfo.IME_ACTION_SEND
-            setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(18f).toFloat()
-                setColor(Color.parseColor("#28FFFFFF"))
-            }
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-
-        fun sendReply() {
-            val text = input.text?.toString()?.trim().orEmpty()
+        fun sendReplyText(rawText: String) {
+            val text = rawText.trim()
             if (text.isEmpty()) return
             val fillIn = Intent()
             val results = Bundle()
@@ -146,7 +135,7 @@ class QuickReplyActivity : Activity() {
             RemoteInput.addResultsToIntent(remoteInputs, fillIn, results)
             RemoteInput.setResultsSource(fillIn, RemoteInput.SOURCE_FREE_FORM_INPUT)
             runCatching {
-                replyAction.actionIntent.send(this, 0, fillIn)
+                replyPi.send(this, 0, fillIn)
                 Toast.makeText(
                     this,
                     if (isVi) "Đã gửi trả lời tới $sender" else "Reply sent to $sender",
@@ -170,9 +159,76 @@ class QuickReplyActivity : Activity() {
             finish()
         }
 
+        // 1-tap quick reply chips for gaming / hands-busy situations
+        val quickChips = if (isVi) {
+            listOf("Ok bạn", "Đợi chút nhé", "Đang bận", "👍")
+        } else {
+            listOf("OK", "One sec", "Busy now", "👍")
+        }
+        val chipsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10f) }
+        }
+        val chipsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        quickChips.forEachIndexed { idx, chipText ->
+            val chip = TextView(this).apply {
+                text = chipText
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(14f).toFloat()
+                    setColor(Color.parseColor("#26FFFFFF"))
+                    setStroke(dp(0.75f), Color.parseColor("#44FFFFFF"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    if (idx > 0) marginStart = dp(8f)
+                }
+                setOnClickListener { sendReplyText(chipText) }
+            }
+            chipsRow.addView(chip)
+        }
+        chipsScroll.addView(chipsRow)
+        card.addView(chipsScroll)
+
+        val inputRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10f) }
+        }
+
+        val input = EditText(this).apply {
+            hint = if (isVi) "Nhập câu trả lời..." else "Type a reply..."
+            setHintTextColor(Color.parseColor("#8E8E96"))
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(18f).toFloat()
+                setColor(Color.parseColor("#28FFFFFF"))
+            }
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
         input.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) {
-                sendReply()
+                sendReplyText(input.text?.toString().orEmpty())
                 true
             } else false
         }
@@ -192,7 +248,7 @@ class QuickReplyActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { marginStart = dp(8f) }
-            setOnClickListener { sendReply() }
+            setOnClickListener { sendReplyText(input.text?.toString().orEmpty()) }
         }
 
         inputRow.addView(input)

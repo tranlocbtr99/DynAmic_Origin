@@ -31,7 +31,7 @@ android {
         applicationId = "com.autonavi.minimap"
         minSdk = 34
         targetSdk = 36
-        versionCode = 149
+        versionCode = 150
         versionName = "3.3.0"
     }
 

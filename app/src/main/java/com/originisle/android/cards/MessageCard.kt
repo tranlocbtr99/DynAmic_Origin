@@ -114,8 +114,10 @@ object MessageCard {
         val clickIntent = n.contentIntent ?: fallbackClickIntent(context, sbn.packageName)
 
         val pictureBmp = if (!maskContent) {
-            @Suppress("DEPRECATION")
-            n.extras.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)
+            runCatching {
+                val raw = n.extras.getParcelable(Notification.EXTRA_PICTURE, Bitmap::class.java)
+                if (raw != null && !raw.isRecycled) downscaleThumbnail(raw, 160) else null
+            }.getOrNull()
         } else null
 
         val bannerHandled = !maskContent && com.originisle.android.banner.LiquidGlassBannerManager.isBannerEnabled(context)
@@ -262,6 +264,17 @@ object MessageCard {
         } else {
             full
         }
+    }
+
+    private fun downscaleThumbnail(src: Bitmap, maxDim: Int): Bitmap {
+        val w = src.width
+        val h = src.height
+        if (w <= 0 || h <= 0) return src
+        if (w <= maxDim && h <= maxDim) return src
+        val scale = maxDim.toFloat() / maxOf(w, h).toFloat()
+        val dstW = (w * scale).toInt().coerceAtLeast(1)
+        val dstH = (h * scale).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(src, dstW, dstH, true)
     }
 
     private fun String.clip(max: Int): String =

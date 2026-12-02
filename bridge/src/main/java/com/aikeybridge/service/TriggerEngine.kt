@@ -168,7 +168,11 @@ class TriggerEngine(
             RuntimeStatus.setState(RedirectState.DISMISSING)
             val backed = service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             Diagnostics.info("dismiss", if (backed) "Đã gửi Back" else "Back bị hệ thống từ chối")
-            delay(config.dismissDelayMs)
+            // When wireless earbuds (Bluetooth SCO/BLE headset) are connected, OEM assistant
+            // (Tiểu V) needs extra time to release the Bluetooth mic/SCO channel before Gemini
+            // opens; otherwise Gemini immediately fails to capture voice or exits.
+            val btWaitMs = if (hasBluetoothHeadsetMic()) 380L else 0L
+            delay(maxOf(config.dismissDelayMs, btWaitMs))
         }
 
         RuntimeStatus.setState(RedirectState.LAUNCHING)
@@ -297,6 +301,14 @@ class TriggerEngine(
         }
         return false
     }
+
+    private fun hasBluetoothHeadsetMic(): Boolean = runCatching {
+        val am = service.getSystemService(android.media.AudioManager::class.java) ?: return false
+        am.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS).any { dev ->
+            dev.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                dev.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
+        }
+    }.getOrDefault(false)
 
     private fun shizukuGranted(): Boolean = ShizukuShell.isEngineOrShizukuReady()
 

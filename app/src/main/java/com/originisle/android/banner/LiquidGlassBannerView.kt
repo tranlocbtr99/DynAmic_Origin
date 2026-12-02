@@ -338,8 +338,6 @@ class LiquidGlassBannerView @JvmOverloads constructor(
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         // Let taps directly on Quick Action Pills pass through to their click listeners
         if (actionsRow.visibility == View.VISIBLE) {
-            val rect = Rect()
-            actionsRow.getHitRect(rect)
             val loc = IntArray(2)
             actionsRow.getLocationOnScreen(loc)
             val rx = ev.rawX.toInt()

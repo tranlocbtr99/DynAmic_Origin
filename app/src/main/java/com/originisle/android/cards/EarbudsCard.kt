@@ -37,6 +37,7 @@ object EarbudsCard {
     /** The battery usually lands a moment after the connection; wait this long for it. */
     private const val BATTERY_WAIT_MS = 3000L
     private const val SHOW_MS = 4000L
+    private const val RECONNECT_COOLDOWN_MS = 30_000L
     private const val LOW_LEVEL = 15
     // vivo's own battery colours, with their 30% tracks.
     private const val GREEN = "#FF29E683"
@@ -58,6 +59,8 @@ object EarbudsCard {
     private val pending = mutableMapOf<String, Runnable>()
     /** Low battery is announced once per connection. */
     private val warnedLow = mutableSetOf<String>()
+    /** Cooldown per MAC so A2DP <-> HFP/SCO switches (e.g. Gemini voice) don't spam the island. */
+    private val lastConnectedShownAt = mutableMapOf<String, Long>()
     private var showingAddress: String? = null
     private var hideTask: Runnable? = null
 
@@ -112,6 +115,10 @@ object EarbudsCard {
         val address = device.address
         when (intent.action) {
             BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                val now = System.currentTimeMillis()
+                val lastShown = lastConnectedShownAt[address] ?: 0L
+                if (now - lastShown < RECONNECT_COOLDOWN_MS) return
+                lastConnectedShownAt[address] = now
                 warnedLow -= address
                 pending.remove(address)?.let(handler::removeCallbacks)
                 // Show as soon as the battery arrives, or after the wait without it.
@@ -126,6 +133,7 @@ object EarbudsCard {
                 pending.remove(address)?.let(handler::removeCallbacks)
                 levels -= address
                 warnedLow -= address
+                lastConnectedShownAt -= address
                 if (showingAddress == address) hide(context)
             }
             ACTION_BATTERY_LEVEL_CHANGED -> {

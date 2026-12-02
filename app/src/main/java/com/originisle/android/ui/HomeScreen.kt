@@ -1700,7 +1700,7 @@ private fun pickTime(context: Context, initial: Int, onPicked: (Int) -> Unit) {
 }
 
 private fun stopAll(context: Context) {
-    context.startService(Intent(context, PlaygroundService::class.java).setAction(PlaygroundService.ACTION_STOP))
+    PlaygroundService.safeStart(context, Intent(context, PlaygroundService::class.java).setAction(PlaygroundService.ACTION_STOP))
 }
 
 private fun recastAll(context: Context) {

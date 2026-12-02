@@ -141,7 +141,9 @@ object PrivacyCard {
         val inCall = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION ||
             mode == AudioManager.MODE_CALL_SCREENING || mode == AudioManager.MODE_CALL_REDIRECT ||
             mode == AudioManager.MODE_COMMUNICATION_REDIRECT
-        val mic = micInUse && !inCall
+        val topPkg = com.aikeybridge.service.AssistantAccessibilityService.lastWindowPackage
+        val inGemini = topPkg == "com.google.android.googlequicksearchbox" || topPkg == "com.google.android.apps.bard"
+        val mic = micInUse && !inCall && !inGemini
         return when {
             !enabled -> Shown.NONE
             camera && mic -> Shown.BOTH
