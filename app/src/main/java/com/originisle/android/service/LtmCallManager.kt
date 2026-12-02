@@ -7,12 +7,15 @@ import android.os.Looper
 import android.os.PowerManager
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import com.aikeybridge.guard.BankGuard
 import com.aikeybridge.service.AssistantAccessibilityService
 import com.aikeybridge.shell.ShizukuShell
 import com.originisle.android.ui.PREFS_NAME
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
@@ -23,14 +26,25 @@ object LtmCallManager {
     private const val TAG = "LtmCallManager"
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val activeCalls = mutableSetOf<String>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val activeCalls = ConcurrentHashMap.newKeySet<String>()
+    private val suppressedCalls = ConcurrentHashMap.newKeySet<String>()
 
     fun onNotificationPosted(context: Context, sbn: StatusBarNotification, isCall: Boolean) {
         if (!isCall) return
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val suppressFullScreen = prefs.getBoolean("cast_call_island_only", true)
+        val suppressFullScreen = prefs.getBoolean("cast_call_island_only", false)
 
         activeCalls.add(sbn.key)
+
+        // Never minimize an already-answered ongoing call (indicated by a ticking call chronometer)
+        val isAnsweredCall = sbn.notification.extras.getBoolean(NotificationCompat.EXTRA_SHOW_CHRONOMETER, false)
+        if (isAnsweredCall) return
+
+        // Suppress at most ONCE per incoming call notification key so we never kick the user back
+        // to Home if they intentionally tap the island to open the call UI.
+        if (!suppressedCalls.add(sbn.key)) return
+
         Log.i(TAG, "Incoming call detected from ${sbn.packageName}. suppressFullScreen=$suppressFullScreen")
 
         if (suppressFullScreen) {
@@ -58,11 +72,10 @@ object LtmCallManager {
                     val currentTop = AssistantAccessibilityService.lastWindowPackage
                         ?: BankGuard.getForegroundPackage(context)
 
-                    // If the current foreground is NOT a call package, it means the full screen was ALREADY
-                    // successfully suppressed (e.g. via USE_FULL_SCREEN_INTENT deny).
-                    // In that case, we MUST NOT press HOME because that would minimize the user's active game/app!
-                    if (currentTop != null && currentTop !in callPkgs) {
-                        Log.i(TAG, "Full-screen call prevented by AppOps/system; active app is $currentTop. Skipping HOME.")
+                    // Only minimize if we positively know a call package is in the foreground.
+                    // If currentTop is null or another app, NEVER press HOME (would exit user's active app/game).
+                    if (currentTop == null || currentTop !in callPkgs) {
+                        Log.i(TAG, "Full-screen call not in foreground (currentTop=$currentTop). Skipping HOME.")
                         return@postDelayed
                     }
 
@@ -72,7 +85,7 @@ object LtmCallManager {
                         accessibility.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
                     } else if (LtmVivoOptimizer.isShizukuAvailable(context)) {
                         Log.i(TAG, "Suppressing full-screen call window ($currentTop) via Shizuku shell HOME keyevent")
-                        CoroutineScope(Dispatchers.IO).launch {
+                        scope.launch {
                             ShizukuShell(context).exec("input keyevent 3")
                         }
                     }
@@ -83,6 +96,7 @@ object LtmCallManager {
 
     fun onNotificationRemoved(context: Context, sbn: StatusBarNotification) {
         activeCalls.remove(sbn.key)
+        suppressedCalls.remove(sbn.key)
     }
 
     fun hasActiveCall(): Boolean = activeCalls.isNotEmpty()

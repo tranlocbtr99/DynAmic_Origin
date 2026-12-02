@@ -217,7 +217,7 @@ object EarbudsCard {
             if (low) putExtra("oi_light_color", RED)
             putExtra("click_resp", click)
         }
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
         showingAddress = device.address
         hideTask?.let(handler::removeCallbacks)
         hideTask = Runnable { hide(context) }.also { handler.postDelayed(it, SHOW_MS) }
@@ -227,7 +227,7 @@ object EarbudsCard {
         hideTask?.let(handler::removeCallbacks)
         hideTask = null
         showingAddress = null
-        context.startService(
+        PlaygroundService.safeStart(context, 
             Intent(context, PlaygroundService::class.java)
                 .setAction(PlaygroundService.ACTION_CANCEL)
                 .putExtra("id", ID)

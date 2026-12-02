@@ -214,6 +214,20 @@ class NotificationCastListener : NotificationListenerService() {
             "com.getcurve.mobile",                      // Curve
             "com.klarna.mobile",                        // Klarna
             "co.mona.android",                          // Crypto.com
+            // Vietnam E-Wallets & Banking apps
+            "com.mservice.momotransfer",                // MoMo
+            "vn.com.vng.zalopay", "com.vng.zalopay",    // ZaloPay
+            "com.viettel.viettelpay", "vn.viettel.viettelpay", // Viettel Money
+            "com.VCB", "com.vcb", "com.vietcombank.mobile", // Vietcombank
+            "vn.com.techcombank.mb.online", "vn.com.techcombank.bb.app", // Techcombank
+            "com.mbmobile", "com.mb.mbbank",            // MB Bank
+            "com.vnpay.bidv", "vn.com.bidv.smartbanking", // BIDV
+            "com.tpb.mb.gprsandroid", "vn.com.tpb.ebank.app", // TPBank
+            "mobile.acb.com.vn",                        // ACB ONE
+            "com.vnpay.vpbankonline", "com.vpbank.neo", // VPBank NEO
+            "com.vnpay.vietinbank", "com.vietinbank.ipay", // VietinBank
+            "com.cake.android",                         // CAKE
+            "vn.timo.app",                              // Timo
         )
 
         /** Payment verbs — any app whose notification pairs one of these with an amount is a payment. */
@@ -221,11 +235,14 @@ class NotificationCastListener : NotificationListenerService() {
             "paid", "payment", "you sent", "you received", "charged", "purchase",
             "transaction", "debited", "credited", "receipt", "spent", "approved",
             "bezahlt", "payé", "reçu", "pago", "pagamento", "betaling",
+            // Vietnamese payment / balance change keywords
+            "thanh toán", "chuyển khoản", "nhận được", "biến động số dư",
+            "giao dịch", "trừ tiền", "cộng tiền", "số dư", "chuyển tiền", "đã nhận",
         )
 
-        /** "€12.90", "12,90 €", "$5", "£3.20", "EUR 40" … first match is used as the amount. */
+        /** "€12.90", "12,90 €", "$5", "150.000đ", "500,000 VND" … first match is used as the amount. */
         private val AMOUNT = Regex(
-            """(?:[€$£¥]|\b(?:EUR|USD|GBP|CHF)\b)\s?\d[\d.,]*|\d[\d.,]*\s?(?:[€$£¥]|\b(?:EUR|USD|GBP|CHF)\b)""",
+            """(?:[€$£¥₫]|\b(?:EUR|USD|GBP|CHF|VND|VNĐ)\b)\s?\d[\d.,]*|[+-]?\d[\d.,]*\s?(?:[€$£¥₫đ]|\b(?:EUR|USD|GBP|CHF|VND|VNĐ)\b)""",
             RegexOption.IGNORE_CASE,
         )
     }
@@ -308,12 +325,14 @@ class NotificationCastListener : NotificationListenerService() {
 
     private val pollRunnable = object : Runnable {
         override fun run() {
+            var hasFastLive = false
             try {
                 val prefs = getSharedPreferences(PREFS, 0)
                 val castNotifs = prefs.getBoolean("cast_notifications", false)
                 val castMedia = prefs.getBoolean("cast_media_sessions", true)
                 val isTransientCardActive = (System.currentTimeMillis() - PlaygroundService.lastTransientCardPostTime) < 6000L
-                activeNotifications?.forEach { sbn ->
+                val currentSbns = activeNotifications
+                currentSbns?.forEach { sbn ->
                     val extras = sbn.notification.extras
                     val token = extractMediaToken(extras)
                     val isMediaCategory = sbn.notification.category == NotificationCompat.CATEGORY_TRANSPORT ||
@@ -323,43 +342,46 @@ class NotificationCastListener : NotificationListenerService() {
                             findMediaControllerFallback(sbn.packageName)
                         } else null
                     if (controller != null) {
-                        if (castMedia && !isTransientCardActive && isAppEnabled(prefs, sbn.packageName)) {
-                            val castId = IconCache.castIdFor(sbn)
-                            val title = controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
-                            val artist = controller.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
-                            val playbackState = controller.playbackState?.state ?: -1
-                            val stateKey = "$title|$artist|$playbackState"
-                            val now = System.currentTimeMillis()
-                            val lastKey = lastMediaStateKey[castId]
-                            val lastTime = lastMediaPostTime[castId] ?: 0L
+                        if (castMedia && isAppEnabled(prefs, sbn.packageName)) {
+                            hasFastLive = true
+                            if (!isTransientCardActive) {
+                                val castId = IconCache.castIdFor(sbn)
+                                val title = controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+                                val artist = controller.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
+                                val playbackState = controller.playbackState?.state ?: -1
+                                val stateKey = "$title|$artist|$playbackState"
+                                val now = System.currentTimeMillis()
+                                val lastKey = lastMediaStateKey[castId]
+                                val lastTime = lastMediaPostTime[castId] ?: 0L
 
-                            // Only push IPC update when track/state actually changed or after 30s heartbeat
-                            if (stateKey != lastKey || (now - lastTime) > 30000L) {
-                                lastMediaStateKey[castId] = stateKey
-                                lastMediaPostTime[castId] = now
-                                MediaCard.post(
-                                    applicationContext, sbn,
-                                    controller,
-                                )
+                                // Only push IPC update when track/state actually changed or after 30s heartbeat
+                                if (stateKey != lastKey || (now - lastTime) > 30000L) {
+                                    lastMediaStateKey[castId] = stateKey
+                                    lastMediaPostTime[castId] = now
+                                    MediaCard.post(
+                                        applicationContext, sbn,
+                                        controller,
+                                    )
+                                }
                             }
                         }
                     } else if (castNotifs && sbn.isOngoing &&
                         extras.getBoolean(NotificationCompat.EXTRA_SHOW_CHRONOMETER, false)
                     ) {
+                        hasFastLive = true
                         onNotificationPosted(sbn) // refresh ticking chronometer
                     } else if (castNotifs && sbn.packageName in SCORE_APPS &&
-                        isAppEnabled(prefs, sbn.packageName) &&
-                        lastScorePostTime.put(sbn.key, sbn.postTime) != sbn.postTime
+                        isAppEnabled(prefs, sbn.packageName)
                     ) {
-                        onNotificationPosted(sbn) // catch a score update onNotificationPosted was slow to deliver
+                        hasFastLive = true
+                        if (lastScorePostTime.put(sbn.key, sbn.postTime) != sbn.postTime) {
+                            onNotificationPosted(sbn) // catch a score update onNotificationPosted was slow to deliver
+                        }
                     }
                 }
                 SportsCard.refresh(applicationContext)
 
                 // Anti-stuck watchdog: Reconcile active island cards against current activeNotifications.
-                // If a notification was dismissed (e.g. via Clear All, while screen off, or dropped by OS),
-                // cancel its ghost card immediately.
-                val currentSbns = activeNotifications
                 val validCastIds = HashSet<Int>()
                 currentSbns?.forEach { sbn ->
                     if (sbn.packageName != packageName && sbn.packageName !in SYSTEM_PKGS) {
@@ -371,7 +393,10 @@ class NotificationCastListener : NotificationListenerService() {
                     if (cardId in 20000..29999 && cardId !in validCastIds) {
                         Log.i(TAG, "Watchdog: clearing ghost card id=$cardId from island (notification dismissed)")
                         IconCache.clear(cardId)
-                        startService(
+                        lastMediaStateKey.remove(cardId)
+                        lastMediaPostTime.remove(cardId)
+                        PlaygroundService.safeStart(
+                            this@NotificationCastListener,
                             Intent(this@NotificationCastListener, PlaygroundService::class.java)
                                 .setAction(PlaygroundService.ACTION_CANCEL)
                                 .putExtra("id", cardId)
@@ -382,7 +407,14 @@ class NotificationCastListener : NotificationListenerService() {
             } catch (e: Exception) {
                 Log.e(TAG, "poll error", e)
             }
-            pollHandler.postDelayed(this, 1000L)
+            val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            val isScreenOn = pm?.isInteractive ?: true
+            val nextDelay = when {
+                hasFastLive -> 1000L
+                isScreenOn -> 3000L
+                else -> 10_000L
+            }
+            pollHandler.postDelayed(this, nextDelay)
         }
     }
 
@@ -390,7 +422,8 @@ class NotificationCastListener : NotificationListenerService() {
         super.onListenerConnected()
         instance = this
         connectedAt = System.currentTimeMillis()
-        if (getSharedPreferences(PREFS, 0).getBoolean("cast_notifications", false)) {
+        val prefs = getSharedPreferences(PREFS, 0)
+        if (prefs.getBoolean("cast_notifications", false) || prefs.getBoolean("cast_media_sessions", true)) {
             runCatching { PlaygroundService.keepAlive(this) }
         }
         runCatching {
@@ -406,7 +439,8 @@ class NotificationCastListener : NotificationListenerService() {
             for (cardId in currentIslandCards) {
                 if (cardId in 20000..29999 && cardId !in validCastIds) {
                     IconCache.clear(cardId)
-                    startService(
+                    PlaygroundService.safeStart(
+                        this,
                         Intent(this, PlaygroundService::class.java)
                             .setAction(PlaygroundService.ACTION_CANCEL)
                             .putExtra("id", cardId)
@@ -513,7 +547,7 @@ class NotificationCastListener : NotificationListenerService() {
 
     private fun reload() {
         val prefs = getSharedPreferences(PREFS, 0)
-        val enabled = prefs.getBoolean("cast_notifications", false)
+        val enabled = prefs.getBoolean("cast_notifications", false) || prefs.getBoolean("cast_media_sessions", true)
         val apps = prefs.getStringSet("cast_enabled_apps", null)
         activeNotifications?.forEach { sbn ->
             val eligible = apps == null || sbn.packageName in apps
@@ -667,8 +701,8 @@ class NotificationCastListener : NotificationListenerService() {
         // it otherwise. Only apply the message/silent filters to notifications we haven't already cast.
         val wasLive = IconCache.castIdFor(sbn) in PlaygroundService.activeCardIds
         if (!isLive && !wasLive) {
-            val includeMessages = prefs.getBoolean("cast_include_messages", false)
-            if (!includeMessages && !isMessage) { log(sbn, "skipped — plain message (not a live card)", false); return }
+            val includeMessages = prefs.getBoolean("cast_include_messages", true)
+            if (!includeMessages) { log(sbn, "skipped — plain message (not a live card)", false); return }
 
             val ignoreSilent = prefs.getBoolean("cast_ignore_silent", true)
             if (ignoreSilent && isSilent(sbn)) { log(sbn, "skipped — silent notification", false); return }
@@ -783,6 +817,7 @@ class NotificationCastListener : NotificationListenerService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        pollHandler.removeCallbacks(pollRunnable)
         unregisterBatteryReceiver()
         stopSystemCards()
         if (instance === this) instance = null
@@ -808,13 +843,12 @@ class NotificationCastListener : NotificationListenerService() {
         Log.w(TAG, "vivo rejected a SuperX card (id=${sbn.id}) — cancelling its shade fallback")
         getSystemService(NotificationManager::class.java)?.cancel(sbn.id)
         // Some builds refuse buttons or the driving card: let the service retry it plainer.
-        runCatching {
-            startService(
-                Intent(this, PlaygroundService::class.java)
-                    .setAction(PlaygroundService.ACTION_REJECTED)
-                    .putExtra("id", sbn.id),
-            )
-        }
+        PlaygroundService.safeStart(
+            this,
+            Intent(this, PlaygroundService::class.java)
+                .setAction(PlaygroundService.ACTION_REJECTED)
+                .putExtra("id", sbn.id),
+        )
     }
 
     private fun isRecapOrHighlights(sbn: StatusBarNotification): Boolean {
@@ -945,12 +979,17 @@ class NotificationCastListener : NotificationListenerService() {
         val id = IconCache.castIdFor(sbn)
         IconCache.clear(id)
         lastMatchIcons.remove(id)
-        startService(
-            Intent(this, PlaygroundService::class.java)
-                .setAction(PlaygroundService.ACTION_CANCEL)
-                .putExtra("id", id)
-                .putExtra("oi_scene", "NAVIGATION"),
-        )
+        lastMediaStateKey.remove(id)
+        lastMediaPostTime.remove(id)
+        if (id in PlaygroundService.activeCardIds) {
+            PlaygroundService.safeStart(
+                this,
+                Intent(this, PlaygroundService::class.java)
+                    .setAction(PlaygroundService.ACTION_CANCEL)
+                    .putExtra("id", id)
+                    .putExtra("oi_scene", "NAVIGATION"),
+            )
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap?, reason: Int) {

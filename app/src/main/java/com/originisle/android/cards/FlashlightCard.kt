@@ -105,11 +105,11 @@ object FlashlightCard {
             putParcelableArrayListExtra("actions", arrayListOf(offAction))
             putExtra("source_content_intent", off)
         }
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
     }
 
     private fun cancel(context: Context) {
-        context.startService(
+        PlaygroundService.safeStart(context, 
             Intent(context, PlaygroundService::class.java)
                 .setAction(PlaygroundService.ACTION_CANCEL)
                 .putExtra("id", ID)

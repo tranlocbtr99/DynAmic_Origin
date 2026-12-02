@@ -71,26 +71,34 @@ fun AppsScreen(context: Context, prefs: SharedPreferences, onBack: () -> Unit) {
         loading = false
     }
 
+    val isVi = Lang.isVi(context)
+    val chatPkgs = remember {
+        setOf(
+            "com.zing.zalo", "com.facebook.orca", "org.telegram.messenger",
+            "com.whatsapp", "com.instagram.android", "com.viber.voip",
+            "com.discord", "com.google.android.apps.messaging", "com.google.android.gm",
+        )
+    }
+
     val filtered = apps.filter { app ->
-        (query.isBlank() || app.label.contains(query, ignoreCase = true)) &&
+        (query.isBlank() || app.label.contains(query, ignoreCase = true) || app.pkg.contains(query, ignoreCase = true)) &&
             when (filter) {
                 1 -> app.pkg !in ignored
                 2 -> app.pkg in ignored
+                3 -> app.pkg in chatPkgs
                 else -> true
             }
     }
     val groups = filtered.groupBy { it.label.firstOrNull()?.takeIf(Char::isLetter)?.uppercaseChar() ?: '#' }
-    // Acts on whatever's currently shown — with no search or filter that's every app, but it also
-    // doubles as "enable/disable all matching X" once you've typed a query.
     val anyOff = filtered.any { it.pkg in ignored }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = ScreenPadding) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                ScreenHeader("Apps", onBack) {
+                ScreenHeader(if (isVi) "Danh sách ứng dụng" else "Apps", onBack) {
                     if (!loading && filtered.isNotEmpty()) {
                         PillButton(
-                            if (anyOff) "All on" else "All off",
+                            if (anyOff) (if (isVi) "Bật hết" else "All on") else (if (isVi) "Tắt hết" else "All off"),
                             onClick = {
                                 if (anyOff) ignored.removeAll(filtered.map { it.pkg }.toSet())
                                 else filtered.forEach { if (it.pkg !in ignored) ignored.add(it.pkg) }
@@ -103,20 +111,22 @@ fun AppsScreen(context: Context, prefs: SharedPreferences, onBack: () -> Unit) {
                 }
                 SearchField(query, onChange = { query = it })
                 SegmentedControl(
-                    listOf("All", "On", "Off"), filter, { filter = it },
+                    if (isVi) listOf("Tất cả", "Đang bật", "Đang tắt", "Chat") else listOf("All", "On", "Off", "Chat"),
+                    filter, { filter = it },
                     track = IsleColors.Surface, height = 40.dp,
                 )
                 GroupCard {
                     ToggleRow(
-                        IsleIcons.Grid, IsleColors.TileGray, "System apps", showSystem,
-                        subtitle = "Also list apps without an icon",
+                        IsleIcons.Grid, IsleColors.TileGray,
+                        if (isVi) "Ứng dụng hệ thống" else "System apps", showSystem,
+                        subtitle = if (isVi) "Hiển thị thêm các gói hệ thống không có biểu tượng" else "Also list apps without an icon",
                     ) {
                         showSystem = it; prefs.edit().putBoolean("apps_show_system", it).apply()
                     }
                 }
                 Text(
-                    "Turn OFF the apps you don't want cast. Plain chat texts are already filtered out, " +
-                        "so a messenger's calls still show even while its messages don't.",
+                    if (isVi) "Tắt các ứng dụng bạn không muốn chuyển tiếp thông báo lên Đảo hoặc Kính Lỏng."
+                    else "Turn OFF the apps you don't want cast to the Island or Liquid Glass.",
                     modifier = Modifier.padding(horizontal = 4.dp),
                     fontSize = 13.sp,
                     lineHeight = 18.sp,

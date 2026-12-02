@@ -124,7 +124,7 @@ object ChargingCard {
             putExtra("click_resp", click)
         }
         com.originisle.android.ui.LtmIslandHelper.promoteCharging(context, intent)
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
     }
 
     private fun hideLater(context: Context) {
@@ -136,7 +136,7 @@ object ChargingCard {
         hideTask?.let(handler::removeCallbacks)
         hideTask = null
         showing = false
-        context.startService(
+        PlaygroundService.safeStart(context, 
             Intent(context, PlaygroundService::class.java)
                 .setAction(PlaygroundService.ACTION_CANCEL)
                 .putExtra("id", ID)

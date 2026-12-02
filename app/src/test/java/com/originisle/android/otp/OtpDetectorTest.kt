@@ -16,6 +16,10 @@ class OtpDetectorTest {
     @Test fun spanish() = assertEquals("774120", OtpDetector.find("Tu código es 774120"))
     @Test fun german() = assertEquals("90817", OtpDetector.find("Ihr Bestätigungscode lautet 90817"))
     @Test fun chinese() = assertEquals("605218", OtpDetector.find("您的验证码为605218，5分钟内有效"))
+    @Test fun vietnameseMaXacThuc() = assertEquals("482913", OtpDetector.find("Mã xác thực của bạn là 482913. Không chia sẻ cho ai."))
+    @Test fun vietnameseBaoMat() = assertEquals("910284", OtpDetector.find("VCB: Mã bảo mật 910284 có hiệu lực trong 2 phút"))
+    @Test fun vietnameseDangNhap() = assertEquals("736251", OtpDetector.find("Zalo: 736251 là mã đăng nhập của bạn"))
+    @Test fun vietnamesePriceIgnored() = assertNull(OtpDetector.find("Xác nhận thanh toán 150000đ thành công"))
 
     @Test fun noKeyword() = assertNull(OtpDetector.find("Meet me at 1830 near gate 4"))
     @Test fun chatNumber() = assertNull(OtpDetector.find("I paid 1500 for the tickets"))

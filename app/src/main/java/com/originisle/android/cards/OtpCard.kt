@@ -42,13 +42,13 @@ object OtpCard {
                 .putExtra("cast_id", id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val isVi = com.originisle.android.ui.Lang.isVi(app)
         val copyAction = Notification.Action.Builder(
-            Icon.createWithResource(app, R.drawable.ic_key), "Copy", copy,
+            Icon.createWithResource(app, R.drawable.ic_key), if (isVi) "Sao chép mã" else "Copy", copy,
         ).build()
 
         val bannerHandled = com.originisle.android.banner.LiquidGlassBannerManager.isBannerEnabled(app)
         if (bannerHandled) {
-            val isVi = com.originisle.android.ui.Lang.isVi(app)
             val bannerTitle = if (isVi) "Mã xác thực: ${spaced(code)}" else "Verification code: ${spaced(code)}"
             val bannerSub = if (isVi) "Chạm để sao chép mã · $appLabel" else "Tap to copy code · $appLabel"
             com.originisle.android.banner.LiquidGlassBannerManager.show(
@@ -60,6 +60,7 @@ object OtpCard {
                 appIcon = appIcon,
                 contentIntent = copy,
                 packageName = sbn.packageName,
+                actions = listOf(copyAction),
             )
         }
 
@@ -70,8 +71,9 @@ object OtpCard {
             putExtra("oi_scene", "NAVIGATION")
             putExtra("oi_template", OriginIslandConstants.TEMPLATE_BASE) // 4
             putExtra("oi_right_template", OriginIslandConstants.TEMPLATE_RIGHT_ISLAND_CAPSULE_TEXT) // 6
+            putExtra("oi_light_color", "#FF34C759")
             putExtra("title", spaced(code))
-            putExtra("text", "Login code · $appLabel")
+            putExtra("text", if (isVi) "Mã xác thực · $appLabel" else "Login code · $appLabel")
             putExtra("source_app", appLabel)
             putExtra("source_pkg", sbn.packageName)
             putExtra("oi_left_content", "")
@@ -87,13 +89,13 @@ object OtpCard {
             putExtra("source_content_intent", copy)
             putExtra("oi_force_show", true)
         }
-        app.startService(intent)
+        PlaygroundService.safeStart(app, intent)
 
         handler.postDelayed({ cancel(app, id) }, HOLD_MS)
     }
 
     fun cancel(context: Context, id: Int) {
-        context.startService(
+        PlaygroundService.safeStart(context, 
             Intent(context, PlaygroundService::class.java)
                 .setAction(PlaygroundService.ACTION_CANCEL)
                 .putExtra("id", id)

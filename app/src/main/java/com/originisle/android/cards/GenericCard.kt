@@ -131,8 +131,13 @@ object GenericCard {
                 appIcon = appIcon,
                 contentIntent = clickIntent,
                 packageName = sbn.packageName,
+                actions = buttons,
             )
         }
+
+        val prefs = context.getSharedPreferences(com.originisle.android.ui.PREFS_NAME, Context.MODE_PRIVATE)
+        val edgeGlowOn = prefs.getBoolean("cast_edge_glow_enabled", true)
+        val brandColor = if (!isCall && edgeGlowOn) com.originisle.android.banner.AppBrandColors.hexFor(sbn.packageName) else null
 
         val intent = Intent(context, PlaygroundService::class.java).apply {
             action = PlaygroundService.ACTION_START
@@ -145,6 +150,8 @@ object GenericCard {
                 putExtra("oi_force_show", true)
                 putExtra("oi_force_show_card", true)
                 putExtra("oi_light_color", "#FF34C759")
+            } else {
+                brandColor?.let { putExtra("oi_light_color", it) }
             }
             putExtra("title", title)
             // vivo silently REJECTS a SuperX post with empty content text — falling back to a plain
@@ -231,7 +238,7 @@ object GenericCard {
                 buttons.size >= 2 -> putExtra("oi_template", OriginIslandConstants.TEMPLATE_BUTTONS) // 8
             }
         }
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
     }
 
     /** [usableActions], always enabled for calls, or none while the "Action buttons" switch is off. */

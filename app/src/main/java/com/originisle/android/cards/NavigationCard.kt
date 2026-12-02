@@ -105,7 +105,7 @@ object NavigationCard {
             maneuverIcon?.let { putExtra("oi_large_icon", it) }
             pillIcon?.let { putExtra("oi_left_icon", it) }
         }
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
     }
 
     private fun whiteArrow(context: Context, icon: Icon): Icon {

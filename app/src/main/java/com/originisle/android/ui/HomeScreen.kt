@@ -97,10 +97,12 @@ fun HomeScreen(
 ) {
     var castOn by remember { mutableStateOf(prefs.getBoolean("cast_notifications", false)) }
     var selectedTab by remember { mutableStateOf(0) }
-    var donateExpanded by remember { mutableStateOf(true) }
+    var donateExpanded by remember { mutableStateOf(false) }
     var sendToIslandExpanded by remember { mutableStateOf(true) }
     var mediaOn by remember { mutableStateOf(prefs.getBoolean("cast_media_sessions", true)) }
-    var includeMessages by remember { mutableStateOf(prefs.getBoolean("cast_include_messages", false)) }
+    var includeMessages by remember { mutableStateOf(prefs.getBoolean("cast_include_messages", true)) }
+    var edgeGlowOn by remember { mutableStateOf(prefs.getBoolean("cast_edge_glow_enabled", true)) }
+    var privacyLockscreenOn by remember { mutableStateOf(prefs.getBoolean("cast_privacy_lockscreen", false)) }
     var expandOnNotification by remember { mutableStateOf(prefs.getBoolean("cast_expand_on_notification", true)) }
     var notifBannerStyle by remember { mutableStateOf(prefs.getString("notif_banner_style", "liquid_glass") ?: "liquid_glass") }
     var liquidGlassTransparency by remember { mutableStateOf(prefs.getInt("liquid_glass_transparency", 65)) }
@@ -151,8 +153,9 @@ fun HomeScreen(
     var quietSchedule by remember { mutableStateOf(prefs.getBoolean("cast_quiet_schedule", false)) }
     var quietStart by remember { mutableIntStateOf(prefs.getInt("cast_quiet_start", QuietHours.DEFAULT_START)) }
     var quietEnd by remember { mutableIntStateOf(prefs.getInt("cast_quiet_end", QuietHours.DEFAULT_END)) }
-    val appsOff = remember { prefs.getStringSet("cast_ignored_apps", emptySet()).orEmpty().size }
     val tick = rememberResumeTick()
+    val appsOff = remember(tick.intValue) { prefs.getStringSet("cast_ignored_apps", emptySet()).orEmpty().size }
+    val appVersion = remember { UpdateChecker.currentVersion(context) }
 
     LaunchedEffect(tick.intValue) {
         val now = prefs.getBoolean("cast_earbuds", false) && EarbudsCard.hasPermission(context)
@@ -194,7 +197,7 @@ fun HomeScreen(
                         "• Toàn bộ quá trình quét và hiển thị thông báo diễn ra hoàn toàn trên thiết bị (Offline).\n" +
                         "• Ứng dụng không thu thập, không lưu trữ và không gửi bất kỳ nội dung thông báo, tin nhắn hay thông tin cá nhân nào ra ngoài.\n" +
                         "• Quyền truy cập thông báo chỉ dùng để xây dựng các thẻ hiển thị trên thanh đảo Dynamic/Atomic Island của Vivo OriginOS.\n" +
-                        "• LTMori v3.0.1 phát triển bởi LocTM.\n" +
+                        "• LTMori v$appVersion phát triển bởi LocTM.\n" +
                         "• Chân thành biết ơn và kế thừa nền tảng từ tác giả Origin Isle & cộng đồng nguồn mở.",
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
@@ -226,7 +229,7 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "LTMori v3.0.1",
+                        "LTMori v$appVersion",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         color = IsleColors.Accent,
@@ -526,107 +529,33 @@ fun HomeScreen(
                     item { SetupAttentionBanner(onClick = { permissionsOpen = true }) }
                 }
 
-                // 0. THÔNG BÁO TỪ NHÀ PHÁT TRIỂN
+                // HERO ISLAND LIVE DASHBOARD CARD
                 item {
-                    GroupCard {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(IsleColors.TileAmber.copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        IsleIcons.Heart,
-                                        contentDescription = null,
-                                        tint = IsleColors.TileAmber,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Column {
-                                    Text(
-                                        "Thông báo từ Nhà Phát Triển",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = IsleColors.Text
-                                    )
-                                    Text(
-                                        "LocTM · tranlocbtr99@gmail.com",
-                                        fontSize = 12.sp,
-                                        color = IsleColors.TextSecondary
-                                    )
-                                }
+                    HeroIslandDashboardCard(
+                        context = context,
+                        castOn = castOn,
+                        connected = connected,
+                        onToggleCast = { enabled ->
+                            castOn = enabled
+                            prefs.edit().putBoolean("cast_notifications", enabled).apply()
+                            if (enabled) {
+                                PlaygroundService.keepAlive(context)
+                                NotificationCastListener.forceRebind(context)
+                                NotificationCastListener.instance?.recastAll()
+                            } else if (!mediaOn) {
+                                PlaygroundService.safeStart(
+                                    context,
+                                    Intent(context, PlaygroundService::class.java).setAction(PlaygroundService.ACTION_STOP),
+                                )
                             }
-                            Text(
-                                "Cảm ơn các bạn đã đồng hành, do kinh phí hạn chế nên NPT sẽ cập nhật chậm hơn ở các phiên bản sau, mọi ý kiến đóng góp xin gửi về gmail: tranlocbtr99@gmail.com",
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
-                                color = IsleColors.Text
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(IsleColors.Accent.copy(alpha = 0.15f))
-                                        .clickable {
-                                            runCatching {
-                                                val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                                                    data = Uri.parse("mailto:tranlocbtr99@gmail.com")
-                                                    putExtra(Intent.EXTRA_SUBJECT, "Góp ý LTMori")
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
-                                                context.startActivity(emailIntent)
-                                            }.onFailure {
-                                                android.widget.Toast.makeText(context, "Không mở được ứng dụng Email", android.widget.Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "Gửi phản hồi Email",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = IsleColors.Accent
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(IsleColors.SurfaceHigh)
-                                        .clickable {
-                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Email NPT", "tranlocbtr99@gmail.com"))
-                                            android.widget.Toast.makeText(context, "Đã sao chép: tranlocbtr99@gmail.com", android.widget.Toast.LENGTH_SHORT).show()
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "Sao chép Gmail",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = IsleColors.TextSecondary
-                                    )
-                                }
-                            }
-                        }
-                    }
+                        },
+                        onOpenActivity = onOpenActivity,
+                    )
+                }
+
+                // 0. THÔNG BÁO TỪ NHÀ PHÁT TRIỂN (THU GỌN MẶC ĐỊNH)
+                item {
+                    CompactDevNoticeCard(context)
                 }
 
                 // 1. ỦNG HỘ TÁC GIẢ (ĐƯA LÊN TRÊN CÙNG THEO YÊU CẦU)
@@ -952,48 +881,16 @@ fun HomeScreen(
                                 }
                             }
                             if (notifBannerStyle == "liquid_glass") {
-                                val isViLang = Lang.isVi(context)
                                 GroupDivider()
-                                SettingRow(
-                                    IsleIcons.Sparkles, IsleColors.TilePurple,
-                                    Lang.s(context, "liquid_glass_transparency"),
-                                    subtitle = if (isViLang) "Kéo để chỉnh độ trong suốt: $liquidGlassTransparency%" else "Drag to adjust transparency: $liquidGlassTransparency%",
+                                LiquidGlassStudioSection(
+                                    context = context,
+                                    prefs = prefs,
+                                    transparency = liquidGlassTransparency,
+                                    onTransparencyChange = { v ->
+                                        liquidGlassTransparency = v
+                                        prefs.edit().putInt("liquid_glass_transparency", v).apply()
+                                    },
                                 )
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 62.dp, end = 20.dp, bottom = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        if (isViLang) "Đậm 10%" else "10%",
-                                        fontSize = 11.sp,
-                                        color = IsleColors.TextSecondary,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Slider(
-                                        value = liquidGlassTransparency.toFloat(),
-                                        onValueChange = { newVal ->
-                                            liquidGlassTransparency = kotlin.math.round(newVal).toInt()
-                                            prefs.edit().putInt("liquid_glass_transparency", liquidGlassTransparency).apply()
-                                        },
-                                        valueRange = 10f..100f,
-                                        modifier = Modifier.weight(1f),
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = IsleColors.TilePurple,
-                                            activeTrackColor = IsleColors.TilePurple,
-                                            inactiveTrackColor = IsleColors.SurfaceHigher,
-                                        ),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        if (isViLang) "100% Trong" else "100%",
-                                        fontSize = 11.sp,
-                                        color = IsleColors.TextSecondary,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                }
                             }
                             if (notifBannerStyle == "superx") {
                                 GroupDivider()
@@ -1005,6 +902,26 @@ fun HomeScreen(
                                     expandOnNotification = it
                                     prefs.edit().putBoolean("cast_expand_on_notification", it).apply()
                                 }
+                            }
+                            GroupDivider()
+                            ToggleRow(
+                                IsleIcons.Sparkles, IsleColors.TilePurple,
+                                if (Lang.isVi(context)) "Viền sáng Đảo theo màu app" else "App-tinted Island edge glow",
+                                edgeGlowOn,
+                                subtitle = if (Lang.isVi(context)) "Viền đảo SuperX phát sáng theo màu Zalo, Shopee, Messenger..." else "Glow the island rim using each app's brand color",
+                            ) {
+                                edgeGlowOn = it
+                                prefs.edit().putBoolean("cast_edge_glow_enabled", it).apply()
+                            }
+                            GroupDivider()
+                            ToggleRow(
+                                IsleIcons.Shield, IsleColors.TileTeal,
+                                if (Lang.isVi(context)) "Chế độ Riêng tư màn hình khóa" else "Lockscreen privacy mode",
+                                privacyLockscreenOn,
+                                subtitle = if (Lang.isVi(context)) "Ẩn nội dung tin nhắn trên đảo khi điện thoại đang khóa" else "Hide message text on the island while locked",
+                            ) {
+                                privacyLockscreenOn = it
+                                prefs.edit().putBoolean("cast_privacy_lockscreen", it).apply()
                             }
                             GroupDivider()
                             ToggleRow(

@@ -51,7 +51,9 @@ object BankGuard {
 
     private var lastCheckTs: Long = 0L
     private var lastOemFireTs: Long = 0L
-    private val handler = Handler(Looper.getMainLooper())
+    private val bgThread = android.os.HandlerThread("BankGuardPoller", android.os.Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+    private val handler = Handler(bgThread.looper)
+    private val shellScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     private var appContext: Context? = null
 
     fun setBankDisabledByUs(context: Context, value: Boolean) {
@@ -265,7 +267,7 @@ object BankGuard {
             append("settings put secure enabled_accessibility_services '$updated'; ")
             append("settings put secure accessibility_enabled ${if (enable || updated.isNotBlank()) 1 else 0}")
         }
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        shellScope.launch {
             runCatching {
                 com.aikeybridge.shell.ShizukuShell(context).exec(cmd)
             }.onFailure {
@@ -276,13 +278,20 @@ object BankGuard {
         }
     }
 
+    private fun nextPollDelayMs(ctx: Context): Long {
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        if (pm != null && !pm.isInteractive) return 5000L
+        if (bankDisabledByUs) return 300L
+        val accConnected = AssistantAccessibilityService.activeService != null
+        return if (accConnected) 1500L else prefs(ctx).getInt(KEY_POLL_MS, DEFAULT_POLL_MS).coerceIn(300, 1500).toLong()
+    }
+
     private val loop = object : Runnable {
         override fun run() {
             if (!running) return
             val ctx = appContext ?: return
-            poll(ctx)
-            val pollMs = prefs(ctx).getInt(KEY_POLL_MS, DEFAULT_POLL_MS).coerceIn(200, 2000)
-            handler.postDelayed(this, pollMs.toLong())
+            runCatching { poll(ctx) }
+            handler.postDelayed(this, nextPollDelayMs(ctx))
         }
     }
 

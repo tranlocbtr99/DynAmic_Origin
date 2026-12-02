@@ -60,28 +60,44 @@ object MessageCard {
         val face = parcelSafeIcon(context, msg.avatar) ?: appIcon
         n.smallIcon?.let { IconCache.activeSmallIcons[id] = it }
 
+        val isVi = com.originisle.android.ui.Lang.isVi(context)
+        val prefs = context.getSharedPreferences(com.originisle.android.ui.PREFS_NAME, Context.MODE_PRIVATE)
+        val privacyLockscreen = prefs.getBoolean("cast_privacy_lockscreen", false)
+        val isLocked = context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+        val maskContent = privacyLockscreen && isLocked
+
         // Group chats keep just the sender on the pill (the group is the card's title).
         val top = msg.sender
-        val subtext = if (msg.count > 1) "$appLabel · ${msg.count} new messages" else appLabel
+        val displayTitle = if (maskContent) appLabel else (msg.group ?: msg.sender)
+        val displayBody = if (maskContent) {
+            if (isVi) "Có tin nhắn mới" else "New message"
+        } else {
+            if (msg.group != null) "${msg.sender}: ${msg.text}" else msg.text
+        }
+        val subtext = if (msg.count > 1) {
+            if (isVi) "$appLabel · ${msg.count} tin nhắn mới" else "$appLabel · ${msg.count} new messages"
+        } else appLabel
 
-        val buttons = GenericCard.shownActions(context, n)
+        val buttons = if (maskContent) emptyList() else GenericCard.shownActions(context, n)
         val clickIntent = n.contentIntent ?: fallbackClickIntent(context, sbn.packageName)
 
-        val bannerHandled = com.originisle.android.banner.LiquidGlassBannerManager.isBannerEnabled(context)
+        val bannerHandled = !maskContent && com.originisle.android.banner.LiquidGlassBannerManager.isBannerEnabled(context)
         if (bannerHandled) {
-            val bannerTitle = msg.group ?: msg.sender
-            val bannerText = if (msg.group != null) "${msg.sender}: ${msg.text}" else msg.text
             com.originisle.android.banner.LiquidGlassBannerManager.show(
                 context = context,
-                title = bannerTitle,
-                text = bannerText,
+                title = displayTitle,
+                text = displayBody,
                 appLabel = appLabel,
                 avatarIcon = face,
                 appIcon = appIcon,
                 contentIntent = clickIntent,
                 packageName = sbn.packageName,
+                actions = buttons,
             )
         }
+
+        val edgeGlowOn = prefs.getBoolean("cast_edge_glow_enabled", true)
+        val brandColor = if (edgeGlowOn) com.originisle.android.banner.AppBrandColors.hexFor(sbn.packageName) else null
 
         val intent = Intent(context, PlaygroundService::class.java).apply {
             action = PlaygroundService.ACTION_START
@@ -93,15 +109,16 @@ object MessageCard {
                 if (buttons.size >= 2) OriginIslandConstants.TEMPLATE_BUTTONS // 8
                 else OriginIslandConstants.TEMPLATE_BASE, // 4
             )
-            putExtra("title", msg.group ?: msg.sender)
-            putExtra("text", if (msg.group != null) "${msg.sender}: ${msg.text}" else msg.text)
+            putExtra("title", displayTitle)
+            putExtra("text", displayBody)
             putExtra("subtext", subtext)
             putExtra("source_app", appLabel)
             putExtra("source_pkg", sbn.packageName)
             putExtra("oi_force_show", true)
             putExtra("oi_force_show_card", true)
+            brandColor?.let { putExtra("oi_light_color", it) }
 
-            putExtra("oi_left_content", shortName(context, top))
+            putExtra("oi_left_content", if (maskContent) appLabel.clip(10) else shortName(context, top))
             face?.let {
                 putExtra("oi_left_icon", it)
                 putExtra("oi_large_icon", it)
@@ -114,14 +131,21 @@ object MessageCard {
             } else {
                 putExtra("oi_show_right_icon", false)
             }
-            putExtra("oi_right_content", msg.text.clip(LINE_MAX_CHARS))
-            putExtra("status_chip_text", msg.text.clip(LINE_MAX_CHARS))
+            val rightPreview = if (maskContent) {
+                if (isVi) "Tin mới" else "New"
+            } else if (msg.count > 1) {
+                "+${msg.count}"
+            } else {
+                msg.text.clip(LINE_MAX_CHARS)
+            }
+            putExtra("oi_right_content", rightPreview)
+            putExtra("status_chip_text", rightPreview)
             putExtra("icon_res", R.mipmap.ic_launcher_round)
             putExtra("when", n.`when`)
             putExtra("source_content_intent", clickIntent)
             if (buttons.isNotEmpty()) putParcelableArrayListExtra("actions", ArrayList(buttons))
         }
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
     }
 
     /** Sender, text, group and avatar — from MessagingStyle when there is one, else title/text. */
@@ -168,7 +192,7 @@ object MessageCard {
      * First name only when the full name doesn't fit (Apple does the same), then ellipsized to the
      * measured width. Phone numbers ("+33 6 12…") aren't split into words.
      */
-    private fun shortName(context: Context, name: String): String {
+    internal fun shortName(context: Context, name: String): String {
         val density = context.resources.displayMetrics.density
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = NAME_TEXT_DP * density
@@ -176,9 +200,29 @@ object MessageCard {
         }
         val room = NAME_WIDTH_DP * density
         val full = name.replace('\n', ' ').trim()
-        val first = full.substringBefore(' ')
-        val pick = if (paint.measureText(full) > room && first.length >= 2 && first.first().isLetter()) first else full
-        return TextUtils.ellipsize(pick, paint, room, TextUtils.TruncateAt.END).toString()
+        val picked = pickCompactName(full, tooWide = paint.measureText(full) > room, preferLastWord = com.originisle.android.ui.Lang.isVi(context))
+        return TextUtils.ellipsize(picked, paint, room, TextUtils.TruncateAt.END).toString()
+    }
+
+    /**
+     * Picks the most recognizable part of a name when the full name doesn't fit on the pill:
+     * - For Vietnamese/Asian multi-word names (e.g. "Nguyễn Văn Hùng"), pick the given name ("Hùng")
+     *   rather than the family name ("Nguyễn").
+     * - For Western names, keep the first word.
+     * - Phone numbers ("+84 912…") are never split.
+     */
+    internal fun pickCompactName(full: String, tooWide: Boolean, preferLastWord: Boolean): String {
+        if (!tooWide) return full
+        val parts = full.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (parts.size < 2) return full
+        if (!parts.first().first().isLetter()) return full
+        return if (preferLastWord && parts.last().length >= 2 && parts.last().first().isLetter()) {
+            parts.last()
+        } else if (parts.first().length >= 2) {
+            parts.first()
+        } else {
+            full
+        }
     }
 
     private fun String.clip(max: Int): String =

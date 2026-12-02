@@ -45,9 +45,24 @@ class PlaygroundService : Service() {
         // listener living in it — stays alive for background casts.
         const val ACTION_KEEPALIVE = "ACTION_KEEPALIVE"
 
-        /** Start/keep the foreground service alive. Safe to call from a foreground context. */
+        /** Start/keep the foreground service alive safely from both foreground and background contexts. */
         fun keepAlive(context: Context) {
-            context.startService(Intent(context, PlaygroundService::class.java).setAction(ACTION_KEEPALIVE))
+            safeStart(context, Intent(context, PlaygroundService::class.java).setAction(ACTION_KEEPALIVE))
+        }
+
+        /**
+         * Starts [PlaygroundService] safely on Android 14+ (API 34+): attempts normal startService
+         * first, and falls back to [androidx.core.content.ContextCompat.startForegroundService] if
+         * the OS blocks background startService. Never crashes the caller.
+         */
+        fun safeStart(context: Context, intent: Intent) {
+            runCatching {
+                context.startService(intent)
+            }.recoverCatching {
+                androidx.core.content.ContextCompat.startForegroundService(context, intent)
+            }.onFailure { t ->
+                Log.w("PlaygroundService", "safeStart failed for action=${intent.action}: ${t.message}")
+            }
         }
 
         // Keep-alive channel created at IMPORTANCE_NONE (blocked): a foreground service on a blocked
@@ -100,15 +115,38 @@ class PlaygroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private val unlockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_USER_PRESENT) {
+                runCatching { com.originisle.android.service.NotificationCastListener.forceRebind(context) }
+                restoreIdleCardIfEnabled()
+                runCatching { com.aikeybridge.guard.BankGuard.sync(context) }
+            }
+        }
+    }
+    private var unlockReceiverRegistered = false
+
     override fun onCreate() {
         super.onCreate()
         notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         OriginIslandBuilder.grantScenes(this)
         restoreIdleCardIfEnabled()
         com.aikeybridge.guard.BankGuard.sync(this)
+        runCatching {
+            registerReceiver(
+                unlockReceiver,
+                android.content.IntentFilter(Intent.ACTION_USER_PRESENT),
+                RECEIVER_NOT_EXPORTED,
+            )
+            unlockReceiverRegistered = true
+        }
     }
 
     override fun onDestroy() {
+        if (unlockReceiverRegistered) {
+            runCatching { unregisterReceiver(unlockReceiver) }
+            unlockReceiverRegistered = false
+        }
         com.aikeybridge.guard.BankGuard.stop(this)
         super.onDestroy()
     }

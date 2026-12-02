@@ -85,7 +85,7 @@ object PaymentCard {
 
         // Auto-dismiss, the way Apple's pill fades out after a payment.
         handler.postDelayed({
-            app.startService(
+            PlaygroundService.safeStart(app, 
                 Intent(app, PlaygroundService::class.java)
                     .setAction(PlaygroundService.ACTION_CANCEL)
                     .putExtra("id", id)
@@ -137,6 +137,6 @@ object PaymentCard {
             putExtra("oi_dismiss_when_kill", true)
             clickResp?.let { putExtra("click_resp", it) }
         }
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
     }
 }

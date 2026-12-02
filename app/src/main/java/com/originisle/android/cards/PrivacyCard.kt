@@ -189,11 +189,11 @@ object PrivacyCard {
             putExtra("icon_res", glyph)
             putExtra("click_resp", click)
         }
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
     }
 
     private fun cancel(context: Context) {
-        context.startService(
+        PlaygroundService.safeStart(context, 
             Intent(context, PlaygroundService::class.java)
                 .setAction(PlaygroundService.ACTION_CANCEL)
                 .putExtra("id", ID)

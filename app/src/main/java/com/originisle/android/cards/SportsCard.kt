@@ -161,7 +161,7 @@ object SportsCard {
             )
         }
         com.originisle.android.ui.LtmIslandHelper.applyIdlePreset(context, intent)
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
 
         // Any update for this match (extra time, a late correction) cancels a pending auto-clear.
         // Once the match reaches full time, schedule one: the source app's own notification often
@@ -233,7 +233,7 @@ object SportsCard {
         handler.removeCallbacksAndMessages(tokenFor(id))
         clearTokens.remove(id)
         ftClearScheduled.remove(id)
-        context.startService(
+        PlaygroundService.safeStart(context, 
             Intent(context, PlaygroundService::class.java)
                 .setAction(PlaygroundService.ACTION_CANCEL)
                 .putExtra("id", id)

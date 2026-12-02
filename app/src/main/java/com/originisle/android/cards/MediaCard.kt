@@ -91,8 +91,8 @@ object MediaCard {
                 titleKeywords.any { title.contains(it) }
             }?.actionIntent
 
-        val prevSourceAction = findSourceAction(listOf("previous", "skip back", "rewind"))
-        val nextSourceAction = findSourceAction(listOf("next", "skip forward", "fast forward"))
+        val prevSourceAction = findSourceAction(listOf("previous", "skip back", "rewind", "trước", "lùi", "bài trước"))
+        val nextSourceAction = findSourceAction(listOf("next", "skip forward", "fast forward", "tiếp", "sau", "bài tiếp"))
         val sessionActions = controller.playbackState?.actions ?: 0L
         val hasPrev = prevSourceAction != null || (sessionActions and PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L
         val hasNext = nextSourceAction != null || (sessionActions and PlaybackState.ACTION_SKIP_TO_NEXT) != 0L
@@ -170,7 +170,7 @@ object MediaCard {
             )
         }
         com.originisle.android.ui.LtmIslandHelper.startLiveLyrics(context, controller, track, artist, intent)
-        context.startService(intent)
+        PlaygroundService.safeStart(context, intent)
     }
 
     private fun extrasTitle(sbn: StatusBarNotification): String =

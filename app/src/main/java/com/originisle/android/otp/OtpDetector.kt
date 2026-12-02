@@ -1,8 +1,10 @@
 package com.originisle.android.otp
 
+import java.util.regex.Pattern
+
 /**
  * Pulls a one-time login / verification code out of a notification's text ("Your code is 482913",
- * "G-123456 is your Google verification code", "Code de vérification : 1234").
+ * "G-123456 is your Google verification code", "Mã xác thực OTP của bạn là 482913").
  *
  * A code only counts when a code-ish keyword sits near it — a bare number in a chat message, an
  * order number or a price must never turn into a login-code card.
@@ -12,12 +14,16 @@ object OtpDetector {
     /** How far (in chars) a candidate may sit from the nearest keyword and still count. */
     private const val MAX_DISTANCE = 60
 
-    private val KEYWORD = Regex(
+    /**
+     * Compiled with [Pattern.UNICODE_CHARACTER_CLASS] so `\b` and `\w` properly recognize
+     * Vietnamese accented characters ("mã", "xác thực", "bảo mật", "đăng nhập").
+     */
+    private val KEYWORD = Pattern.compile(
         """\b(?:code|codes|otp|passcode|pin|verif\w*|one[- ]time|2fa|mfa|login|log[- ]in|sign[- ]in|""" +
             """authenticat\w*|confirm\w*|c[oó]digo|codice|kod|bestätigung\w*|v[ée]rification|""" +
-            """verificaci[oó]n|verifica|password|mã|xác\w*|bảo mật)\b|验证码|認証|인증""",
-        RegexOption.IGNORE_CASE,
-    )
+            """verificaci[oó]n|verifica|password|mã|xác\s*(?:thực|nhận|minh)|bảo\s*mật|đăng\s*nhập)\b|验证码|認証|인증""",
+        Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CHARACTER_CLASS,
+    ).toRegex()
 
     /**
      * 4–8 digits, or two groups of 3–4 split by a space/dash ("123 456", "123-456"), optionally
@@ -26,7 +32,7 @@ object OtpDetector {
      */
     private val CANDIDATE = Regex(
         """(?<![\d.,:/#+€$£¥-])(?<!\d[ -])(?:G-)?(\d{3,4}[ -]\d{3,4}|\d{4,8})""" +
-            """(?!\d|[.,:]\d|[ -]\d|\s?[%€$£¥]|\s?(?:EUR|USD|GBP|CHF)\b)""",
+            """(?!\d|[.,:]\d|[ -]\d|\s?[%€$£¥đ₫]|\s?(?:EUR|USD|GBP|CHF|VND|VNĐ)\b)""",
         RegexOption.IGNORE_CASE,
     )
 

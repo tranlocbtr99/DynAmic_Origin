@@ -20,7 +20,7 @@ class LtmApkProvider : ContentProvider() {
     override fun getType(uri: Uri): String = "application/vnd.android.package-archive"
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        if ("/release.apk" != uri.path || "r" != mode) {
+        if ("/release.apk" != uri.path || !mode.startsWith("r")) {
             throw FileNotFoundException("Invalid URI or mode: $uri, mode: $mode")
         }
         val file = File(context!!.cacheDir, "ltmori-update.apk")
