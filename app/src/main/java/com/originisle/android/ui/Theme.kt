@@ -17,26 +17,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
 import com.originisle.android.R
 
-/** The redesign's palette: near-black ground, grouped grey cards, one blue accent. */
+/** Deep Ocean Liquid Glass 2.0 palette aligned with DynamicHyper. */
 object IsleColors {
-    val Background = Color(0xFF0B0B0D)
-    val Surface = Color(0xFF1A1A1E)
+    val Background = Color(0xFF030812)
+    val Surface = Color(0xFF0C1C30)
     /** Dividers, idle chips, segmented-control track. */
-    val SurfaceHigh = Color(0xFF26262B)
+    val SurfaceHigh = Color(0xFF162A44)
     /** Selected segment. */
-    val SurfaceHigher = Color(0xFF3E3E46)
-    val Menu = Color(0xFF26262C)
+    val SurfaceHigher = Color(0xFF213C5E)
+    val Menu = Color(0xFF0E1F35)
 
-    val Text = Color(0xFFF4F4F6)
-    val TextSecondary = Color(0xFF8E8E96)
-    val TextTertiary = Color(0xFFA1A1AA)
-    val TextChip = Color(0xFFD4D4DA)
-    val Chevron = Color(0xFF6E6E78)
+    val Text = Color(0xFFFFFFFF)
+    val TextSecondary = Color(0xA6EBEBF5)
+    val TextTertiary = Color(0xFF8FA6C4)
+    val TextChip = Color(0xFFD4E4F7)
+    val Chevron = Color(0xFF6B85A6)
 
-    val Accent = Color(0xFF3A63F0)
-    val AccentText = Color(0xFF8FA8FF)
-    val SwitchOff = Color(0xFF3A3A40)
-    val Danger = Color(0xFFFF8A7A)
+    val Accent = Color(0xFF0A84FF)
+    val AccentText = Color(0xFF64B5F6)
+    val SwitchOff = Color(0xFF233245)
+    val Danger = Color(0xFFFF6961)
 
     val Good = Color(0xFF34C77B)
     val GoodText = Color(0xFF5BD99A)

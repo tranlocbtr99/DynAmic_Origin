@@ -444,1038 +444,122 @@ fun HomeScreen(
         )
     }
 
-    Column(Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = ScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // =========================================================================
-            // --- TAB 0: ĐẢO (ISLAND MAIN, DONATE TOP, COMPACT RAM, TESTER, FOOTER) ---
-            // =========================================================================
-            if (selectedTab == 0) {
-                item {
-                    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                "LTMori",
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-0.7).sp,
-                                lineHeight = 36.sp,
-                                color = IsleColors.Text,
-                            )
-                            StatusPill(context, connected, onClick = onOpenActivity)
-                        }
-                        Box {
-                            CircleIconButton(IsleIcons.More, Lang.s(context, "more"), onClick = { menuOpen = true })
-                            DropdownMenu(
-                                expanded = menuOpen,
-                                onDismissRequest = { menuOpen = false },
-                                offset = DpOffset(0.dp, 8.dp),
-                                shape = RoundedCornerShape(18.dp),
-                                containerColor = IsleColors.Menu,
-                            ) {
-                                MenuItem(Lang.s(context, "check_updates")) {
-                                    menuOpen = false
-                                    updateStatus = if (appLang == "vi") "Đang kiểm tra máy chủ GitHub..." else "Checking GitHub releases..."
-                                    coroutineScope.launch {
-                                        when (val res = UpdateChecker.check(context)) {
-                                            is UpdateChecker.Result.UpToDate -> {
-                                                updateStatus = if (appLang == "vi") "Bạn đang ở phiên bản LTMori mới nhất (${res.current})."
-                                                               else "You're on the latest version (${res.current})."
-                                            }
-                                            is UpdateChecker.Result.UpdateAvailable -> {
-                                                updateStatus = null
-                                                updateAvailableData = res
-                                                downloadProgress = 0
-                                                downloadError = null
-                                                isDownloadingUpdate = false
-                                                updateDialogOpen = true
-                                            }
-                                            is UpdateChecker.Result.Error -> {
-                                                updateStatus = if (appLang == "vi") "Kiểm tra thất bại: ${res.message}"
-                                                               else "Update check failed: ${res.message}"
-                                            }
-                                        }
-                                    }
-                                }
-                                MenuItem(Lang.s(context, "vivo_optimizer")) {
-                                    menuOpen = false
-                                    optimizerOpen = true
-                                }
-                                MenuItem(Lang.s(context, "about_app")) {
-                                    menuOpen = false
-                                    aboutOpen = true
-                                }
-                                MenuItem(Lang.s(context, "permissions")) {
-                                    menuOpen = false
-                                    permissionsOpen = true
-                                }
-                            }
-                        }
+    LtmoriDashboardShell(
+        context = context,
+        prefs = prefs,
+        bridgePrefs = bridgePrefs,
+        appVersion = appVersion,
+        connected = connected,
+        listenerOk = listenerOk,
+        batteryOk = batteryOk,
+        castOn = castOn,
+        onCastOnChange = { castOn = it },
+        mediaOn = mediaOn,
+        onMediaOnChange = { mediaOn = it },
+        includeMessages = includeMessages,
+        onIncludeMessagesChange = { includeMessages = it },
+        otpOn = otpOn,
+        onOtpOnChange = { otpOn = it },
+        callIslandOnly = callIslandOnly,
+        onOpenCallBlockDialog = { callBlockDialogOpen = true },
+        notifBannerStyle = notifBannerStyle,
+        onNotifBannerStyleChange = { notifBannerStyle = it },
+        liquidGlassTransparency = liquidGlassTransparency,
+        onTransparencyChange = { liquidGlassTransparency = it },
+        edgeGlowOn = edgeGlowOn,
+        onEdgeGlowChange = { edgeGlowOn = it },
+        privacyLockscreenOn = privacyLockscreenOn,
+        onPrivacyLockscreenChange = { privacyLockscreenOn = it },
+        expandOnNotification = expandOnNotification,
+        onExpandOnNotificationChange = { expandOnNotification = it },
+        hideFromShade = hideFromShade,
+        onHideFromShadeChange = { hideFromShade = it },
+        dedupSameApp = dedupSameApp,
+        onDedupSameAppChange = { dedupSameApp = it },
+        dedupCooldown = dedupCooldown,
+        onDedupCooldownChange = { dedupCooldown = it },
+        ignoreSilent = ignoreSilent,
+        onIgnoreSilentChange = { ignoreSilent = it },
+        lockscreenLiveCard = lockscreenLiveCard,
+        onLockscreenLiveCardChange = { lockscreenLiveCard = it },
+        autoDismissSec = autoDismissSec,
+        onAutoDismissSecChange = { autoDismissSec = it },
+        actionsOn = actionsOn,
+        onActionsOnChange = { actionsOn = it },
+        liveLyricsOn = liveLyricsOn,
+        onLiveLyricsOnChange = { liveLyricsOn = it },
+        idleIslandOn = idleIslandOn,
+        onIdleIslandOnChange = { idleIslandOn = it },
+        geminiTap = geminiTap,
+        onGeminiTapChange = { geminiTap = it },
+        voiceAction = voiceAction,
+        onVoiceActionChange = { voiceAction = it },
+        chargingOn = chargingOn,
+        onChargingOnChange = { chargingOn = it },
+        chargingLiveUpdates = chargingLiveUpdates,
+        onChargingLiveUpdatesChange = { chargingLiveUpdates = it },
+        chargingKeep = chargingKeep,
+        onChargingKeepChange = { chargingKeep = it },
+        privacyDotOn = privacyDotOn,
+        onPrivacyDotOnChange = { privacyDotOn = it },
+        earbudsOn = earbudsOn,
+        onEarbudsToggle = {
+            prefs.edit().putBoolean("cast_earbuds", it).apply()
+            if (it && !EarbudsCard.hasPermission(context)) {
+                bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                earbudsOn = it
+                EarbudsCard.onSettingsChanged(context, NotificationCastListener.instance != null)
+            }
+        },
+        bankGuardOn = bankGuardOn,
+        onBankGuardChange = { bankGuardOn = it },
+        quietDnd = quietDnd,
+        onQuietDndChange = { quietDnd = it },
+        quietSchedule = quietSchedule,
+        onQuietScheduleChange = { quietSchedule = it },
+        quietStart = quietStart,
+        onQuietStartChange = { quietStart = it },
+        quietEnd = quietEnd,
+        onQuietEndChange = { quietEnd = it },
+        appLang = appLang,
+        onAppLangChange = { appLang = it },
+        coroutineScope = coroutineScope,
+        onOpenPermissions = { permissionsOpen = true },
+        onOpenOptimizer = { optimizerOpen = true },
+        onOpenActivity = onOpenActivity,
+        onOpenIdleEdit = { idleCardEditOpen = true },
+        onOpenAbout = { aboutOpen = true },
+        onOpenPrivacyPolicy = { privacyPolicyOpen = true },
+        onRedoSetup = onRedoSetup,
+        onCheckUpdate = {
+            updateStatus = if (Lang.isVi(context)) "Đang kiểm tra..." else "Checking..."
+            coroutineScope.launch {
+                when (val res = withContext(Dispatchers.IO) { UpdateChecker.check(context) }) {
+                    is UpdateChecker.Result.UpdateAvailable -> {
+                        updateAvailableData = res
+                        updateDialogOpen = true
+                        updateStatus = null
                     }
-                    updateStatus?.let {
-                        Text(
-                            it,
-                            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-                            fontSize = 12.sp,
-                            color = IsleColors.TextSecondary,
-                        )
+                    is UpdateChecker.Result.UpToDate -> {
+                        updateStatus = null
+                        android.widget.Toast.makeText(
+                            context,
+                            if (Lang.isVi(context)) "Bạn đang dùng bản mới nhất ($appVersion)" else "Up to date ($appVersion)",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
                     }
-                }
-
-                if (!listenerOk || !batteryOk) {
-                    item { SetupAttentionBanner(onClick = { permissionsOpen = true }) }
-                }
-
-                // HERO ISLAND LIVE DASHBOARD CARD
-                item {
-                    HeroIslandDashboardCard(
-                        context = context,
-                        castOn = castOn,
-                        connected = connected,
-                        onToggleCast = { enabled ->
-                            castOn = enabled
-                            prefs.edit()
-                                .putBoolean("cast_notifications", enabled)
-                                .putBoolean(LtmIslandHelper.MASTER_SWITCH, enabled)
-                                .apply()
-                            if (enabled) {
-                                PlaygroundService.keepAlive(context)
-                                NotificationCastListener.forceRebind(context)
-                                NotificationCastListener.instance?.recastAll()
-                                LtmIslandHelper.syncIdleTicker(context)
-                                LtmIslandHelper.updateIdlePreset(context)
-                            } else {
-                                LtmIslandHelper.dismissIdleCard(context)
-                                if (!mediaOn) {
-                                    PlaygroundService.safeStart(
-                                        context,
-                                        Intent(context, PlaygroundService::class.java).setAction(PlaygroundService.ACTION_STOP),
-                                    )
-                                }
-                            }
-                        },
-                        onOpenActivity = onOpenActivity,
-                    )
-                }
-
-                // 0. THÔNG BÁO TỪ NHÀ PHÁT TRIỂN (THU GỌN MẶC ĐỊNH)
-                item {
-                    CompactDevNoticeCard(context)
-                }
-
-                // 1. ỦNG HỘ TÁC GIẢ (ĐƯA LÊN TRÊN CÙNG THEO YÊU CẦU)
-                item {
-                    GroupCard {
-                        Column {
-                            NavRow(
-                                IsleIcons.Heart, IsleColors.TileAmber,
-                                Lang.s(context, "donate"),
-                                if (donateExpanded) Lang.s(context, "collapse") else Lang.s(context, "expand"),
-                            ) {
-                                donateExpanded = !donateExpanded
-                            }
-                            if (donateExpanded) {
-                                Column(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    // Glass Sub-card for Bank Transfer
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(IsleColors.SurfaceHigh.copy(alpha = 0.5f))
-                                            .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
-                                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    "Techcombank · Trần Minh Lộc",
-                                                    fontSize = 12.sp,
-                                                    color = IsleColors.TextSecondary
-                                                )
-                                                Text(
-                                                    "4444444790",
-                                                    fontSize = 16.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = IsleColors.Text
-                                                )
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(IsleColors.Accent.copy(alpha = 0.2f))
-                                                    .clickable {
-                                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("STK", "4444444790"))
-                                                        android.widget.Toast.makeText(context, Lang.s(context, "copied"), android.widget.Toast.LENGTH_SHORT).show()
-                                                    }
-                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                                            ) {
-                                                Text("Sao chép", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IsleColors.AccentText)
-                                            }
-                                        }
-                                    }
-
-                                    // iOS Liquid Glass Pill Button for Contact Author
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(IsleColors.SurfaceHigh.copy(alpha = 0.4f))
-                                            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ltmprofile.pages.dev/")))
-                                            }
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(
-                                                IsleIcons.Globe,
-                                                contentDescription = null,
-                                                tint = IsleColors.Accent,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Text(
-                                                "Trang cá nhân & Liên hệ tác giả",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = IsleColors.Text,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        Icon(
-                                            IsleIcons.ChevronRight,
-                                            contentDescription = null,
-                                            tint = IsleColors.Chevron,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 2. BỘ NHỚ RAM TRONG APP (LÀM NHỎ GỌN LẠI)
-                item {
-                    CompactRamCard(context)
-                }
-
-                // 3. CÔNG TẮC BẬT/TẮT TRUYỀN LÊN ĐẢO
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SectionLabel(Lang.s(context, "send_to_island"))
-                        GroupCard {
-                            ToggleRow(
-                                IsleIcons.Bell, IsleColors.TileBlue,
-                                Lang.s(context, "notifications"), castOn,
-                                subtitle = Lang.s(context, "cast_notifications_subtitle"),
-                            ) {
-                                castOn = it
-                                prefs.edit()
-                                    .putBoolean("cast_notifications", it)
-                                    .putBoolean(LtmIslandHelper.MASTER_SWITCH, it)
-                                    .apply()
-                                if (!it) LtmIslandHelper.dismissIdleCard(context)
-                                if (it) PlaygroundService.keepAlive(context)
-                                PrivacyCard.refresh()
-                                FlashlightCard.refresh()
-                                EarbudsCard.onSettingsChanged(context, NotificationCastListener.instance != null)
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Music, IsleColors.TileOrange,
-                                Lang.s(context, "media"), mediaOn,
-                                subtitle = Lang.s(context, "cast_media_subtitle"),
-                            ) {
-                                mediaOn = it
-                                prefs.edit().putBoolean("cast_media_sessions", it).apply()
-                                if (it) PlaygroundService.keepAlive(context)
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Send, IsleColors.TilePurple,
-                                Lang.s(context, "idle_island_toggle"), idleIslandOn,
-                                subtitle = Lang.s(context, "idle_island_toggle_subtitle"),
-                            ) {
-                                idleIslandOn = it
-                                LtmIslandHelper.setIdleCardEnabled(context, it)
-                            }
-                        }
-                    }
-                }
-
-                // 4. THỬ NGHIỆM HIỂN THỊ TRÊN ĐẢO (DANH SÁCH GỘP TOÀN BỘ THẺ MẪU & THẺ CHỜ)
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionLabel(Lang.s(context, "sample_tester_title"))
-                        SampleTester(context) {
-                            idleIslandOn = prefs.getBoolean("ltm_idle_card_enabled", true)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PillButton(
-                                Lang.s(context, "recast_all"), onClick = { recastAll(context) },
-                                modifier = Modifier.weight(1f), icon = IsleIcons.Refresh,
-                                enabled = castOn || mediaOn,
-                            )
-                            PillButton(
-                                Lang.s(context, "stop_all"), onClick = { stopAll(context) },
-                                modifier = Modifier.weight(1f), icon = IsleIcons.Stop, iconSize = 16.dp,
-                                content = IsleColors.Danger,
-                            )
-                        }
-                    }
-                }
-
-                // 5. CUỐI CÙNG: TUYÊN BỐ BẢN QUYỀN & CHÍNH SÁCH BẢO MẬT
-                item {
-                    GroupCard {
-                        Column(
-                            Modifier.fillMaxWidth().padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                "LTMori v3.1.8",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = IsleColors.Text,
-                            )
-                            Text(
-                                "© LocTM · Tương thích Vivo OriginOS 4, 5, 6 & 7",
-                                fontSize = 11.sp,
-                                color = IsleColors.TextSecondary,
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "Quy tắc bảo mật",
-                                    fontSize = 12.sp,
-                                    color = IsleColors.AccentText,
-                                    modifier = Modifier
-                                        .clickable { privacyPolicyOpen = true }
-                                        .padding(vertical = 4.dp)
-                                )
-                                Text("•", fontSize = 12.sp, color = IsleColors.TextTertiary)
-                                Text(
-                                    "Liên hệ tác giả",
-                                    fontSize = 12.sp,
-                                    color = IsleColors.AccentText,
-                                    modifier = Modifier
-                                        .clickable {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ltmprofile.pages.dev/")))
-                                        }
-                                        .padding(vertical = 4.dp)
-                                )
-                            }
-                        }
+                    is UpdateChecker.Result.Error -> {
+                        updateStatus = null
+                        android.widget.Toast.makeText(context, res.message, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
             }
-
-            // =========================================================================
-            // --- TAB 1: THÔNG BÁO (NOTIFICATION STREAM SETTINGS) ---
-            // =========================================================================
-            if (selectedTab == 1) {
-                item {
-                    Column(
-                        Modifier.alpha(if (castOn) 1f else 0.4f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SectionLabel(Lang.s(context, "notifications"))
-                        GroupCard {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SegmentedControl(
-                                    listOf(Lang.s(context, "live_only"), Lang.s(context, "everything")),
-                                    selected = if (includeMessages) 1 else 0,
-                                    onSelect = {
-                                        includeMessages = it == 1
-                                        prefs.edit().putBoolean("cast_include_messages", includeMessages).apply()
-                                    },
-                                )
-                                Text(
-                                    if (includeMessages) Lang.s(context, "every_notif_desc")
-                                    else Lang.s(context, "only_live_desc"),
-                                    modifier = Modifier.padding(horizontal = 4.dp),
-                                    fontSize = 13.sp,
-                                    color = IsleColors.TextSecondary,
-                                )
-                            }
-                            if (includeMessages) {
-                                GroupDivider()
-                                SettingRow(
-                                    IsleIcons.Clock, IsleColors.TileTeal,
-                                    Lang.s(context, "hide_after"),
-                                    subtitle = Lang.s(context, "non_live_cards"),
-                                )
-                                Row(
-                                    Modifier.padding(start = 62.dp, end = 16.dp, bottom = 14.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    listOf(
-                                        0 to Lang.s(context, "never"),
-                                        5 to "5s", 10 to "10s", 15 to "15s", 30 to "30s"
-                                    ).forEach { (sec, label) ->
-                                        ChoiceChip(
-                                            label,
-                                            selected = autoDismissSec == sec,
-                                            onClick = {
-                                                autoDismissSec = sec
-                                                prefs.edit().putInt("cast_auto_dismiss_seconds", sec).apply()
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                }
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Moon, IsleColors.TilePurple,
-                                Lang.s(context, "skip_silent"), ignoreSilent,
-                                subtitle = Lang.s(context, "skip_silent_subtitle"),
-                            ) {
-                                ignoreSilent = it
-                                prefs.edit().putBoolean("cast_ignore_silent", it).apply()
-                            }
-                            GroupDivider()
-                            SettingRow(
-                                IsleIcons.Send, IsleColors.TileBlue,
-                                Lang.s(context, "banner_style"),
-                                subtitle = Lang.s(context, "banner_style_subtitle"),
-                            )
-                            Row(
-                                Modifier.padding(start = 62.dp, end = 16.dp, bottom = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                val isViLang = Lang.isVi(context)
-                                listOf(
-                                    "liquid_glass" to (if (isViLang) "Kính lỏng iOS" else "Liquid Glass"),
-                                    "superx" to (if (isViLang) "Đảo mặc định" else "Vivo Native"),
-                                    "capsule_only" to (if (isViLang) "Chỉ con nhộng" else "Capsule Only"),
-                                ).forEach { (style, label) ->
-                                    ChoiceChip(
-                                        label,
-                                        selected = notifBannerStyle == style,
-                                        onClick = {
-                                            notifBannerStyle = style
-                                            prefs.edit().putString("notif_banner_style", style).apply()
-                                            if (style == "liquid_glass" && !android.provider.Settings.canDrawOverlays(context)) {
-                                                runCatching {
-                                                    val overlayIntent = android.content.Intent(
-                                                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                        android.net.Uri.parse("package:${context.packageName}")
-                                                    )
-                                                    context.startActivity(overlayIntent)
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                            if (notifBannerStyle == "liquid_glass") {
-                                GroupDivider()
-                                LiquidGlassStudioSection(
-                                    context = context,
-                                    prefs = prefs,
-                                    transparency = liquidGlassTransparency,
-                                    onTransparencyChange = { v ->
-                                        liquidGlassTransparency = v
-                                        prefs.edit().putInt("liquid_glass_transparency", v).apply()
-                                    },
-                                )
-                            }
-                            if (notifBannerStyle == "superx") {
-                                GroupDivider()
-                                ToggleRow(
-                                    IsleIcons.Pulse, IsleColors.TileBlue,
-                                    Lang.s(context, "expand_on_notif"), expandOnNotification,
-                                    subtitle = Lang.s(context, "expand_on_notif_subtitle"),
-                                ) {
-                                    expandOnNotification = it
-                                    prefs.edit().putBoolean("cast_expand_on_notification", it).apply()
-                                }
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Sparkles, IsleColors.TilePurple,
-                                if (Lang.isVi(context)) "Viền sáng Đảo theo màu app" else "App-tinted Island edge glow",
-                                edgeGlowOn,
-                                subtitle = if (Lang.isVi(context)) "Viền đảo SuperX phát sáng theo màu Zalo, Shopee, Messenger..." else "Glow the island rim using each app's brand color",
-                            ) {
-                                edgeGlowOn = it
-                                prefs.edit().putBoolean("cast_edge_glow_enabled", it).apply()
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Shield, IsleColors.TileTeal,
-                                if (Lang.isVi(context)) "Chế độ Riêng tư màn hình khóa" else "Lockscreen privacy mode",
-                                privacyLockscreenOn,
-                                subtitle = if (Lang.isVi(context)) "Ẩn nội dung tin nhắn trên đảo khi điện thoại đang khóa" else "Hide message text on the island while locked",
-                            ) {
-                                privacyLockscreenOn = it
-                                prefs.edit().putBoolean("cast_privacy_lockscreen", it).apply()
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Pulse, IsleColors.TilePurple,
-                                Lang.s(context, "dedup_same_app"), dedupSameApp,
-                                subtitle = Lang.s(context, "dedup_same_app_subtitle"),
-                            ) {
-                                dedupSameApp = it
-                                prefs.edit().putBoolean("cast_dedup_same_app", it).apply()
-                            }
-                            if (dedupSameApp) {
-                                Row(
-                                    Modifier.padding(start = 62.dp, end = 16.dp, bottom = 14.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    listOf(5 to "5s", 10 to "10s", 30 to "30s", 60 to "60s").forEach { (sec, label) ->
-                                        ChoiceChip(
-                                            label,
-                                            selected = dedupCooldown == sec,
-                                            onClick = {
-                                                dedupCooldown = sec
-                                                prefs.edit().putInt("cast_dedup_cooldown_sec", sec).apply()
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                }
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Send, IsleColors.TilePurple,
-                                Lang.s(context, "hide_from_shade"), hideFromShade,
-                                subtitle = Lang.s(context, "hide_from_shade_subtitle"),
-                            ) {
-                                hideFromShade = it
-                                prefs.edit().putBoolean("cast_hide_from_shade", it)
-                                    .putBoolean("ltmori_message_island_only", it).apply()
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Lock, IsleColors.TileGreen,
-                                Lang.s(context, "lockscreen"), lockscreenLiveCard,
-                                subtitle = Lang.s(context, "lockscreen_subtitle"),
-                            ) {
-                                lockscreenLiveCard = it
-                                prefs.edit().putBoolean("cast_lockscreen_live_card", it).apply()
-                                if (LtmIslandHelper.isIdleCardEnabled(context)) {
-                                    LtmIslandHelper.postIdleCard(context)
-                                }
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Phone, IsleColors.TileGreen,
-                                Lang.s(context, "call_island_only"), callIslandOnly,
-                                subtitle = Lang.s(context, "call_island_only_subtitle"),
-                            ) {
-                                callIslandOnly = it
-                                prefs.edit().putBoolean("cast_call_island_only", it).apply()
-                            }
-                            if (callIslandOnly) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(start = 62.dp, end = 16.dp, bottom = 12.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(IsleColors.TileGreen.copy(alpha = 0.15f))
-                                        .border(0.5.dp, IsleColors.TileGreen.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
-                                        .clickable { callBlockDialogOpen = true }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        "Cài đặt ứng dụng chặn toàn màn hình…",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = IsleColors.GoodText
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // =========================================================================
-            // --- TAB 2: TUỲ CHỈNH (CUSTOM CARDS, GEMINI & QUIET HOURS) ---
-            // =========================================================================
-            if (selectedTab == 2) {
-                // ĐÃ XÓA MỤC "KIỂU THẺ CHỜ TRÊN ĐẢO" TRÙNG LẶP THEO YÊU CẦU
-                // CHỈ GIỮ LẠI TÙY CHỈNH NỘI DUNG THẺ CHỜ & CÁC LOẠI THẺ
-                item {
-                    Column(
-                        Modifier.alpha(if (castOn) 1f else 0.4f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SectionLabel(Lang.s(context, "idle_island_toggle"))
-                        GroupCard {
-                            ToggleRow(
-                                IsleIcons.Send, IsleColors.TilePurple,
-                                Lang.s(context, "idle_island_toggle"), idleIslandOn,
-                                subtitle = Lang.s(context, "idle_island_toggle_subtitle"),
-                            ) {
-                                idleIslandOn = it
-                                LtmIslandHelper.setIdleCardEnabled(context, it)
-                            }
-                            if (idleIslandOn) {
-                                GroupDivider()
-                                NavRow(
-                                    IsleIcons.Send, IsleColors.TilePurple,
-                                    Lang.s(context, "idle_card_text"),
-                                    Lang.s(context, "edit"),
-                                ) {
-                                    idleTitle = prefs.getString("ltm_idle_card_title", "LTMori").orEmpty()
-                                    idleText = prefs.getString("ltm_idle_card_text", "Đang chờ").orEmpty()
-                                    idleCardEditOpen = true
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Column(
-                        Modifier.alpha(if (castOn) 1f else 0.4f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SectionLabel(Lang.s(context, "cards_section"))
-                        GroupCard {
-                            ToggleRow(
-                                IsleIcons.Key, IsleColors.TileBlue,
-                                Lang.s(context, "otp_codes"), otpOn,
-                                subtitle = Lang.s(context, "otp_codes_subtitle"),
-                            ) {
-                                otpOn = it
-                                prefs.edit().putBoolean("cast_otp", it).apply()
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Buttons, IsleColors.TileTeal,
-                                Lang.s(context, "actions"), actionsOn,
-                                subtitle = Lang.s(context, "actions_subtitle"),
-                            ) {
-                                actionsOn = it
-                                prefs.edit().putBoolean("cast_show_actions", it).apply()
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Music, IsleColors.TileBlue,
-                                Lang.s(context, "live_lyrics"), liveLyricsOn,
-                                subtitle = Lang.s(context, "live_lyrics_subtitle"),
-                            ) {
-                                liveLyricsOn = it
-                                prefs.edit().putBoolean("cast_live_lyrics_opt_in", it).apply()
-                                if (!it) LtmIslandHelper.stopLiveLyrics()
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Bolt, IsleColors.TileGreen,
-                                Lang.s(context, "charging"), chargingOn,
-                                subtitle = Lang.s(context, "charging_subtitle"),
-                            ) {
-                                chargingOn = it
-                                prefs.edit().putBoolean("cast_charging", it).apply()
-                                ChargingCard.onSettingsChanged(context)
-                            }
-                            if (chargingOn) {
-                                Row(
-                                    Modifier.padding(start = 62.dp, end = 16.dp, bottom = 14.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    listOf(false to Lang.s(context, "briefly"), true to Lang.s(context, "while_charging")).forEach { (keep, label) ->
-                                        ChoiceChip(
-                                            label,
-                                            selected = chargingKeep == keep,
-                                            onClick = {
-                                                chargingKeep = keep
-                                                prefs.edit().putBoolean("cast_charging_keep", keep).apply()
-                                                ChargingCard.onSettingsChanged(context)
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                }
-                                if (android.os.Build.VERSION.SDK_INT >= 36) {
-                                    ToggleRow(
-                                        IsleIcons.Bolt, IsleColors.TileGreen,
-                                        Lang.s(context, "live_updates_charging"), chargingLiveUpdates,
-                                        subtitle = Lang.s(context, "live_updates_charging_subtitle"),
-                                    ) {
-                                        chargingLiveUpdates = it
-                                        prefs.edit().putBoolean("cast_charging_live_updates", it).apply()
-                                        if (!it) LtmIslandHelper.dismissChargingLive(context)
-                                    }
-                                }
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Camera, IsleColors.TileAmber,
-                                Lang.s(context, "privacy_dot"), privacyDotOn,
-                                subtitle = Lang.s(context, "privacy_dot_subtitle"),
-                            ) {
-                                privacyDotOn = it
-                                prefs.edit().putBoolean("cast_privacy_dot", it).apply()
-                                PrivacyCard.refresh()
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Headphones, IsleColors.TilePurple,
-                                Lang.s(context, "earbuds"), earbudsOn,
-                                subtitle = Lang.s(context, "earbuds_subtitle"),
-                            ) {
-                                prefs.edit().putBoolean("cast_earbuds", it).apply()
-                                if (it && !EarbudsCard.hasPermission(context)) {
-                                    bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                                } else {
-                                    earbudsOn = it
-                                    EarbudsCard.onSettingsChanged(context, NotificationCastListener.instance != null)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Column(
-                        Modifier.alpha(if (castOn) 1f else 0.4f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SectionLabel(Lang.s(context, "ai_assistant_title"))
-                        GroupCard {
-                            ToggleRow(
-                                IsleIcons.Check, IsleColors.TileBlue,
-                                Lang.s(context, "gemini_tap"), geminiTap,
-                                subtitle = Lang.s(context, "gemini_tap_subtitle"),
-                            ) {
-                                geminiTap = it
-                                prefs.edit().putBoolean("ltm_idle_gemini_tap", it).apply()
-                                LtmIslandHelper.postIdleCard(context)
-                            }
-                            GroupDivider()
-
-                            Text(
-                                Lang.s(context, "select_assistant_mode"),
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = IsleColors.TextSecondary,
-                            )
-
-                            // Option 1: Gemini Voice
-                            AssistantSelectRow(
-                                title = "Gemini Voice",
-                                subtitle = Lang.s(context, "gemini_voice_desc"),
-                                selected = voiceAction != "GOOGLE_CTS",
-                                onClick = {
-                                    voiceAction = "GEMINI_VOICE"
-                                    bridgePrefs.edit().putString("voice_action", "GEMINI_VOICE").apply()
-                                    if (geminiTap) LtmIslandHelper.postIdleCard(context)
-                                },
-                            )
-
-                            GroupDivider()
-
-                            // Option 2: Circle to Search
-                            AssistantSelectRow(
-                                title = "Circle to Search",
-                                subtitle = Lang.s(context, "cts_desc"),
-                                selected = voiceAction == "GOOGLE_CTS",
-                                onClick = {
-                                    voiceAction = "GOOGLE_CTS"
-                                    bridgePrefs.edit().putString("voice_action", "GOOGLE_CTS").apply()
-                                    if (geminiTap) LtmIslandHelper.postIdleCard(context)
-                                },
-                            )
-
-                            GroupDivider()
-
-                            // Balanced full-width test button
-                            Box(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                PillButton(
-                                    if (voiceAction == "GOOGLE_CTS") Lang.s(context, "test_cts")
-                                    else Lang.s(context, "test_gemini"),
-                                    onClick = {
-                                        if (voiceAction == "GOOGLE_CTS") {
-                                            LtmIslandHelper.launchCircleToSearch(context)
-                                        } else {
-                                            LtmIslandHelper.launchGemini(context)
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    icon = IsleIcons.Sparkles,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Column(
-                        Modifier.alpha(if (castOn) 1f else 0.4f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SectionLabel(Lang.s(context, "quiet_hours"))
-                        GroupCard {
-                            ToggleRow(
-                                IsleIcons.Moon, IsleColors.TilePurple,
-                                Lang.s(context, "quiet_dnd"), quietDnd,
-                                subtitle = Lang.s(context, "quiet_dnd_subtitle"),
-                            ) {
-                                quietDnd = it
-                                prefs.edit().putBoolean("cast_quiet_dnd", it).apply()
-                            }
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Clock, IsleColors.TileGray,
-                                Lang.s(context, "schedule"), quietSchedule,
-                                subtitle = "${QuietHours.format(quietStart)} – ${QuietHours.format(quietEnd)}",
-                            ) {
-                                quietSchedule = it
-                                prefs.edit().putBoolean("cast_quiet_schedule", it).apply()
-                            }
-                            if (quietSchedule) {
-                                Row(
-                                    Modifier.padding(start = 62.dp, end = 16.dp, bottom = 14.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    ChoiceChip(
-                                        "${QuietHours.format(quietStart)}",
-                                        selected = false,
-                                        onClick = {
-                                            pickTime(context, quietStart) {
-                                                quietStart = it
-                                                prefs.edit().putInt("cast_quiet_start", it).apply()
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    ChoiceChip(
-                                        "${QuietHours.format(quietEnd)}",
-                                        selected = false,
-                                        onClick = {
-                                            pickTime(context, quietEnd) {
-                                                quietEnd = it
-                                                prefs.edit().putInt("cast_quiet_end", it).apply()
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            Lang.s(context, "quiet_hours_desc"),
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = IsleColors.TextSecondary,
-                        )
-                    }
-                }
-            }
-
-            // =========================================================================
-            // --- TAB 3: CÀI ĐẶT (SETTINGS & BRIDGE & APPS) ---
-            // =========================================================================
-            if (selectedTab == 3) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel(Lang.s(context, "tab_settings"))
-                        GroupCard {
-                            Row(
-                                Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier.size(32.dp).clip(CircleShape).background(IsleColors.TileTeal.copy(alpha = 0.2f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(IsleIcons.More, contentDescription = null, tint = IsleColors.TileTeal, modifier = Modifier.size(16.dp))
-                                    }
-                                    Text(Lang.s(context, "language"), color = IsleColors.Text, fontWeight = FontWeight.Medium)
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("vi" to "VI", "en" to "EN").forEach { (code, label) ->
-                                        FilterChip(
-                                            selected = appLang == code,
-                                            onClick = {
-                                                appLang = code
-                                                Lang.setLang(context, code)
-                                            },
-                                            label = { Text(label) },
-                                        )
-                                    }
-                                }
-                            }
-                            GroupDivider()
-                            NavRow(
-                                IsleIcons.Send, IsleColors.TileBlue,
-                                Lang.s(context, "hi_jovi_bridge"),
-                                Lang.s(context, "open"),
-                            ) {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent().setComponent(
-                                            ComponentName("com.autonavi.minimap", "com.aikeybridge.MainActivity")
-                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
-                                }
-                            }
-                            GroupDivider()
-                            NavRow(
-                                IsleIcons.Grid, IsleColors.TileAmber,
-                                Lang.s(context, "apps"),
-                                value = if (appsOff == 0) Lang.s(context, "apps_all_on") else "$appsOff ${Lang.s(context, "apps_off")}",
-                                onClick = onOpenApps,
-                            )
-                            GroupDivider()
-                            NavRow(
-                                IsleIcons.Pulse, IsleColors.TileGray,
-                                Lang.s(context, "activity"),
-                                onClick = onOpenActivity,
-                            )
-                            GroupDivider()
-                            NavRow(
-                                IsleIcons.More, IsleColors.TileTeal,
-                                Lang.s(context, "permissions"),
-                                onClick = { permissionsOpen = true },
-                            )
-                            GroupDivider()
-                            NavRow(
-                                IsleIcons.Bolt, IsleColors.TileAmber,
-                                Lang.s(context, "vivo_optimizer"),
-                                Lang.s(context, "open"),
-                                onClick = { optimizerOpen = true },
-                            )
-                            GroupDivider()
-                            ToggleRow(
-                                IsleIcons.Lock, IsleColors.TileGreen,
-                                Lang.s(context, "bank_guard_title"), bankGuardOn,
-                                subtitle = Lang.s(context, "bank_guard_subtitle"),
-                            ) {
-                                bankGuardOn = it
-                                com.aikeybridge.guard.BankGuard.setEnabled(context, it)
-                            }
-                            if (bankGuardOn) {
-                                if (!com.aikeybridge.guard.BankGuard.hasUsageAccess(context)) {
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 62.dp, end = 16.dp, bottom = 12.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(IsleColors.TileAmber.copy(alpha = 0.15f))
-                                                .border(0.5.dp, IsleColors.TileAmber.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
-                                                .clickable { com.aikeybridge.guard.BankGuard.openUsageSettings(context) }
-                                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                                        ) {
-                                            Text(
-                                                Lang.s(context, "bank_guard_grant_perm"),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = IsleColors.Warn
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 62.dp, end = 16.dp, bottom = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            Lang.s(context, "bank_guard_list_desc"),
-                                            fontSize = 11.sp,
-                                            color = IsleColors.TileGreen
-                                        )
-                                    }
-                                }
-                            }
-                            GroupDivider()
-                            NavRow(
-                                IsleIcons.Heart, IsleColors.TilePurple,
-                                Lang.s(context, "about_app"),
-                                Lang.s(context, "open"),
-                                onClick = { aboutOpen = true },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Bottom navigation bar (iOS-style glass pill)
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(IsleColors.Surface.copy(alpha = 0.85f))
-                    .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(28.dp))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                val icons = listOf(IsleIcons.Bolt, IsleIcons.Bell, IsleIcons.Grid, IsleIcons.More)
-                val labels = listOf(
-                    Lang.s(context, "tab_island"),
-                    Lang.s(context, "tab_notifications"),
-                    Lang.s(context, "tab_customize"),
-                    Lang.s(context, "tab_settings"),
-                )
-                labels.forEachIndexed { i, label ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                            .background(if (selectedTab == i) IsleColors.Accent.copy(alpha = 0.25f) else Color.Transparent)
-                            .clickable { selectedTab = i }
-                            .padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(
-                            icons[i],
-                            contentDescription = label,
-                            tint = if (selectedTab == i) IsleColors.Accent else IsleColors.TextSecondary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            label,
-                            fontSize = 11.sp,
-                            fontWeight = if (selectedTab == i) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selectedTab == i) IsleColors.Accent else IsleColors.TextSecondary,
-                        )
-                    }
-                }
-            }
-        }
-    }
+        },
+        sampleTesterContent = { SampleTester(context) },
+        onRecastAll = { recastAll(context) },
+        onStopAll = { stopAll(context) },
+    )
 }
 
 /** Compact real-time RAM monitor card (takes minimal vertical height) */

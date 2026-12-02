@@ -1,5 +1,6 @@
 package com.originisle.android.banner
 
+import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
@@ -15,6 +16,9 @@ import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.Log
 import android.view.*
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -46,6 +50,15 @@ class LiquidGlassBannerView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeWidth = dp(1.1f)
     }
+    private val shimmerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val countdownPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val clipPath = Path()
+
+    private var shimmerProgress = -1f
+    private var countdownFraction = 1f
+    private var motionEnabled = true
+    private var shimmerAnimator: ValueAnimator? = null
+    private var countdownAnimator: ValueAnimator? = null
 
     private val boundsRect = RectF()
     private val cornerRadius = dp(26f)
@@ -62,6 +75,7 @@ class LiquidGlassBannerView @JvmOverloads constructor(
     private var contentIntent: PendingIntent? = null
     private var targetPackage: String? = null
     var onDismissRequested: (() -> Unit)? = null
+    var onSwipeDismissRequested: ((Float) -> Unit)? = null
     var onTouchHoldChanged: ((Boolean) -> Unit)? = null
 
     private var touchDownTime = 0L
@@ -298,8 +312,12 @@ class LiquidGlassBannerView @JvmOverloads constructor(
         if (usableActions.isNotEmpty()) {
             actionsRow.visibility = View.VISIBLE
             usableActions.forEachIndexed { idx, action ->
+                val labelText = action.title.toString().trim().take(18)
+                val lower = labelText.lowercase()
+                val isPrimary = lower.contains("trả lời") || lower.contains("reply") ||
+                    lower.contains("sao chép") || lower.contains("copy")
                 val pill = TextView(context).apply {
-                    text = action.title.toString().trim().take(18)
+                    text = labelText
                     setTextColor(Color.WHITE)
                     textSize = 12f
                     typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -307,8 +325,8 @@ class LiquidGlassBannerView @JvmOverloads constructor(
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = dp(14f)
-                        setColor(Color.parseColor("#38FFFFFF"))
-                        setStroke(dpI(0.8f), Color.parseColor("#66FFFFFF"))
+                        setColor(Color.parseColor(if (isPrimary) "#660A84FF" else "#38FFFFFF"))
+                        setStroke(dpI(0.85f), Color.parseColor(if (isPrimary) "#AA00D2FF" else "#66FFFFFF"))
                     }
                     isClickable = true
                     layoutParams = LinearLayout.LayoutParams(
@@ -391,7 +409,8 @@ class LiquidGlassBannerView @JvmOverloads constructor(
 
                 if (isDragging && (deltaY < -dp(20f) || Math.abs(deltaX) > dp(64f))) {
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    onDismissRequested?.invoke()
+                    val swipeDir = if (Math.abs(deltaX) > dp(64f)) deltaX else 0f
+                    onSwipeDismissRequested?.invoke(swipeDir) ?: onDismissRequested?.invoke()
                 } else if (elapsed < 800 && totalDist < (touchSlop * 2.5f).coerceAtLeast(dp(28f))) {
                     performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     executeTapAction()
@@ -582,9 +601,129 @@ class LiquidGlassBannerView @JvmOverloads constructor(
         }
     }
 
+    /** Starts Liquid Glass Motion 3.0 specular sweep, avatar pop, and bottom countdown hairline. */
+    fun playEntranceMotion(durationMs: Long) {
+        val prefs = context.getSharedPreferences(com.originisle.android.ui.PREFS_NAME, Context.MODE_PRIVATE)
+        motionEnabled = prefs.getBoolean("liquid_glass_motion", true)
+        shimmerAnimator?.cancel()
+        countdownAnimator?.cancel()
+        if (!motionEnabled) {
+            shimmerProgress = -1f
+            countdownFraction = 0f
+            invalidate()
+            return
+        }
+
+        avatarView.scaleX = 0.72f
+        avatarView.scaleY = 0.72f
+        avatarView.animate()
+            .scaleX(1f).scaleY(1f)
+            .setInterpolator(OvershootInterpolator(1.3f))
+            .setDuration(340)
+            .start()
+
+        shimmerAnimator = ValueAnimator.ofFloat(-0.35f, 1.35f).apply {
+            duration = 920L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                shimmerProgress = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+
+        countdownFraction = 1f
+        countdownAnimator = ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = durationMs.coerceAtLeast(1500L)
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                countdownFraction = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    fun pauseCountdown() {
+        countdownAnimator?.pause()
+    }
+
+    fun resumeCountdown(remainingMs: Long) {
+        if (!motionEnabled) return
+        val anim = countdownAnimator
+        if (anim != null && anim.isPaused) {
+            anim.resume()
+        } else {
+            countdownAnimator?.cancel()
+            countdownAnimator = ValueAnimator.ofFloat(countdownFraction.coerceIn(0.05f, 1f), 0f).apply {
+                duration = remainingMs.coerceAtLeast(1000L)
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    countdownFraction = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        shimmerAnimator?.cancel()
+        shimmerAnimator = null
+        countdownAnimator?.cancel()
+        countdownAnimator = null
+        super.onDetachedFromWindow()
+    }
+
     override fun onDraw(canvas: Canvas) {
         canvas.drawRoundRect(boundsRect, cornerRadius, cornerRadius, bgPaint)
         canvas.drawRoundRect(boundsRect, cornerRadius, cornerRadius, glassSheenPaint)
+
+        if (motionEnabled && width > 0 && height > 0) {
+            clipPath.reset()
+            clipPath.addRoundRect(boundsRect, cornerRadius, cornerRadius, Path.Direction.CW)
+            val save = canvas.save()
+            canvas.clipPath(clipPath)
+
+            // 1. Specular light sweep across the glass surface
+            if (shimmerProgress in -0.34f..1.34f) {
+                val cx = width * shimmerProgress
+                val band = width * 0.28f
+                shimmerPaint.shader = LinearGradient(
+                    cx - band, 0f, cx + band, height.toFloat(),
+                    intArrayOf(
+                        Color.TRANSPARENT,
+                        Color.parseColor("#3800D2FF"),
+                        Color.parseColor("#55FFFFFF"),
+                        Color.TRANSPARENT,
+                    ),
+                    floatArrayOf(0f, 0.42f, 0.54f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRect(boundsRect, shimmerPaint)
+            }
+
+            // 2. Bottom 2dp countdown hairline bar
+            if (countdownFraction > 0.01f) {
+                val barH = dp(2.2f)
+                val padX = dp(22f)
+                val fullW = (width - padX * 2f).coerceAtLeast(0f)
+                val curW = fullW * countdownFraction.coerceIn(0f, 1f)
+                val brand = AppBrandColors.colorIntFor(targetPackage)
+                countdownPaint.color = Color.argb(190, Color.red(brand), Color.green(brand), Color.blue(brand))
+                canvas.drawRoundRect(
+                    padX,
+                    height - barH - dp(2.5f),
+                    padX + curW,
+                    height - dp(2.5f),
+                    barH,
+                    barH,
+                    countdownPaint,
+                )
+            }
+            canvas.restoreToCount(save)
+        }
+
         canvas.drawRoundRect(boundsRect, cornerRadius, cornerRadius, strokePaint)
         super.onDraw(canvas)
     }

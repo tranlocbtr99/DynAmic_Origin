@@ -52,7 +52,12 @@ import kotlinx.coroutines.withContext
 
 /** Per-app allow list: every launchable app (optionally system apps too), grouped A–Z, each with a switch. */
 @Composable
-fun AppsScreen(context: Context, prefs: SharedPreferences, onBack: () -> Unit) {
+fun AppsScreen(
+    context: Context,
+    prefs: SharedPreferences,
+    onBack: () -> Unit,
+    embedded: Boolean = false,
+) {
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
@@ -92,21 +97,62 @@ fun AppsScreen(context: Context, prefs: SharedPreferences, onBack: () -> Unit) {
     val groups = filtered.groupBy { it.label.firstOrNull()?.takeIf(Char::isLetter)?.uppercaseChar() ?: '#' }
     val anyOff = filtered.any { it.pkg in ignored }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = ScreenPadding) {
+    val listPadding = if (embedded) {
+        androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp)
+    } else {
+        ScreenPadding
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                ScreenHeader(if (isVi) "Danh sách ứng dụng" else "Apps", onBack) {
-                    if (!loading && filtered.isNotEmpty()) {
-                        PillButton(
-                            if (anyOff) (if (isVi) "Bật hết" else "All on") else (if (isVi) "Tắt hết" else "All off"),
-                            onClick = {
-                                if (anyOff) ignored.removeAll(filtered.map { it.pkg }.toSet())
-                                else filtered.forEach { if (it.pkg !in ignored) ignored.add(it.pkg) }
-                                prefs.edit().putStringSet("cast_ignored_apps", ignored.toSet()).apply()
-                            },
-                            content = IsleColors.AccentText,
-                            height = 44.dp,
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                if (embedded) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (isVi) "Ứng dụng" else "Apps",
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.5).sp,
+                                color = IsleColors.Text,
+                            )
+                            Text(
+                                if (isVi) "Chọn ứng dụng được phép hiện trên Đảo & Kính Lỏng"
+                                else "Pick apps allowed on the Island & Liquid Glass",
+                                fontSize = 12.sp,
+                                color = IsleColors.TextSecondary,
+                            )
+                        }
+                        if (!loading && filtered.isNotEmpty()) {
+                            PillButton(
+                                if (anyOff) (if (isVi) "Bật hết" else "All on") else (if (isVi) "Tắt hết" else "All off"),
+                                onClick = {
+                                    if (anyOff) ignored.removeAll(filtered.map { it.pkg }.toSet())
+                                    else filtered.forEach { if (it.pkg !in ignored) ignored.add(it.pkg) }
+                                    prefs.edit().putStringSet("cast_ignored_apps", ignored.toSet()).apply()
+                                },
+                                content = IsleColors.AccentText,
+                                height = 40.dp,
+                            )
+                        }
+                    }
+                } else {
+                    ScreenHeader(if (isVi) "Danh sách ứng dụng" else "Apps", onBack) {
+                        if (!loading && filtered.isNotEmpty()) {
+                            PillButton(
+                                if (anyOff) (if (isVi) "Bật hết" else "All on") else (if (isVi) "Tắt hết" else "All off"),
+                                onClick = {
+                                    if (anyOff) ignored.removeAll(filtered.map { it.pkg }.toSet())
+                                    else filtered.forEach { if (it.pkg !in ignored) ignored.add(it.pkg) }
+                                    prefs.edit().putStringSet("cast_ignored_apps", ignored.toSet()).apply()
+                                },
+                                content = IsleColors.AccentText,
+                                height = 44.dp,
+                            )
+                        }
                     }
                 }
                 SearchField(query, onChange = { query = it })

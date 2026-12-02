@@ -48,11 +48,13 @@ object LiquidGlassBannerManager {
 
     fun pauseAutoDismiss() {
         autoDismissRunnable?.let { mainHandler.removeCallbacks(it) }
+        activeView?.pauseCountdown()
     }
 
     fun resumeAutoDismiss() {
         if (activeView != null && !isDismissing) {
             scheduleAutoDismiss(lastDurationMs)
+            activeView?.resumeCountdown(lastDurationMs)
         }
     }
 
@@ -143,8 +145,9 @@ object LiquidGlassBannerManager {
             }
             // Already showing -> update content in-place and snap back cleanly if mid-drag
             currentView.bind(title, text, appLabel, avatarIcon, appIcon, contentIntent, packageName, actions, coalesceCount, thumbnailBitmap)
+            currentView.playEntranceMotion(durationMs)
             currentView.animate()
-                .translationX(0f).translationY(0f).alpha(1f)
+                .translationX(0f).translationY(0f).rotation(0f).alpha(1f)
                 .scaleX(1.03f).scaleY(1.03f)
                 .setDuration(110)
                 .withEndAction {
@@ -167,7 +170,8 @@ object LiquidGlassBannerManager {
 
         val bannerView = LiquidGlassBannerView(context)
         bannerView.bind(title, text, appLabel, avatarIcon, appIcon, contentIntent, packageName, actions, coalesceCount, thumbnailBitmap)
-        bannerView.onDismissRequested = { dismiss() }
+        bannerView.onDismissRequested = { dismiss(0f) }
+        bannerView.onSwipeDismissRequested = { dirX -> dismiss(dirX) }
         bannerView.onTouchHoldChanged = { held ->
             if (held) pauseAutoDismiss() else resumeAutoDismiss()
         }
@@ -216,6 +220,7 @@ object LiquidGlassBannerManager {
             .setInterpolator(OvershootInterpolator(0.9f))
             .setDuration(320)
             .start()
+        bannerView.playEntranceMotion(durationMs)
 
         scheduleAutoDismiss(durationMs)
     }
@@ -244,7 +249,7 @@ object LiquidGlassBannerManager {
         mainHandler.postDelayed(runnable, durationMs)
     }
 
-    fun dismiss() {
+    fun dismiss(swipeDirX: Float = 0f) {
         mainHandler.post {
             val view = activeView ?: return@post
             if (isDismissing) return@post
@@ -253,32 +258,41 @@ object LiquidGlassBannerManager {
             autoDismissRunnable?.let { mainHandler.removeCallbacks(it) }
             autoDismissRunnable = null
 
-            val exitTargetY = -dp(view.context, 35f)
+            val anim = if (swipeDirX != 0f) {
+                val targetX = if (swipeDirX > 0f) view.resources.displayMetrics.widthPixels * 0.9f
+                else -view.resources.displayMetrics.widthPixels * 0.9f
+                view.animate()
+                    .translationX(targetX)
+                    .rotation(if (swipeDirX > 0f) 5f else -5f)
+                    .alpha(0f)
+                    .setInterpolator(AccelerateInterpolator(1.3f))
+                    .setDuration(200)
+            } else {
+                val exitTargetY = -dp(view.context, 35f)
+                view.animate()
+                    .translationY(exitTargetY)
+                    .scaleX(0.45f)
+                    .scaleY(0.25f)
+                    .alpha(0f)
+                    .setInterpolator(AccelerateInterpolator(1.5f))
+                    .setDuration(220)
+            }
 
-            // Retract & morph upwards towards the camera cutout
-            view.animate()
-                .translationY(exitTargetY)
-                .scaleX(0.45f)
-                .scaleY(0.25f)
-                .alpha(0f)
-                .setInterpolator(AccelerateInterpolator(1.5f))
-                .setDuration(220)
-                .withEndAction {
-                    try {
-                        if (view.isAttachedToWindow) {
-                            windowManager?.removeViewImmediate(view)
-                        }
-                    } catch (t: Throwable) {
-                        Log.w(TAG, "Error removing banner view", t)
+            anim.withEndAction {
+                try {
+                    if (view.isAttachedToWindow) {
+                        windowManager?.removeViewImmediate(view)
                     }
-                    if (activeView === view) {
-                        activeView = null
-                        activePkg = null
-                        coalesceCount = 1
-                    }
-                    isDismissing = false
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Error removing banner view", t)
                 }
-                .start()
+                if (activeView === view) {
+                    activeView = null
+                    activePkg = null
+                    coalesceCount = 1
+                }
+                isDismissing = false
+            }.start()
         }
     }
 

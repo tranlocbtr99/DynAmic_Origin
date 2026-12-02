@@ -95,8 +95,8 @@ class QuickReplyActivity : Activity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(24f).toFloat()
-                setColor(Color.parseColor("#F014161E"))
-                setStroke(dp(1f), Color.parseColor("#55FFFFFF"))
+                setColor(Color.parseColor("#F2091628"))
+                setStroke(dp(1f), Color.parseColor("#6600D2FF"))
             }
             isClickable = true
         }
@@ -256,6 +256,22 @@ class QuickReplyActivity : Activity() {
         card.addView(inputRow)
         root.addView(card)
         setContentView(root)
+
+        card.translationY = -dp(20f).toFloat()
+        card.scaleX = 0.94f
+        card.scaleY = 0.94f
+        card.alpha = 0f
+        card.animate()
+            .translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
+            .setDuration(240)
+            .start()
+
         input.requestFocus()
+        input.post {
+            runCatching {
+                val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                imm?.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
     }
 }

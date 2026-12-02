@@ -128,32 +128,19 @@ fun PillButton(
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier.padding(horizontal = 16.dp),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = IsleColors.TextSecondary,
+    com.originisle.android.ui.liquid.LiquidSectionLabel(
+        title = text,
+        modifier = modifier.padding(horizontal = 8.dp),
     )
 }
 
-/** A rounded grey card holding a group of rows (iOS Liquid Glass styled). */
+/** A true Liquid Glass card holding a group of rows (Haze blur + Fresnel border). */
 @Composable
 fun GroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(GroupRadius))
-            .background(IsleColors.Surface.copy(alpha = 0.65f))
-            .border(
-                0.8.dp,
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                ),
-                RoundedCornerShape(GroupRadius)
-            ),
+    com.originisle.android.ui.liquid.LiquidSurface(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = GroupRadius,
+        contentPadding = PaddingValues(0.dp),
         content = content,
     )
 }
@@ -171,7 +158,7 @@ fun groupItemShape(index: Int, count: Int): Shape {
 /** Hairline between rows, inset to line up with the row titles after the icon tile. */
 @Composable
 fun GroupDivider(inset: Dp = 62.dp) {
-    Box(Modifier.padding(start = inset).fillMaxWidth().height(1.dp).background(IsleColors.SurfaceHigh))
+    Box(Modifier.padding(start = inset).fillMaxWidth().height(0.8.dp).background(Color.White.copy(alpha = 0.08f)))
 }
 
 @Composable
@@ -257,22 +244,14 @@ fun NavRow(icon: ImageVector, tileColor: Color, title: String, value: String? = 
 
 @Composable
 fun IsleSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
-    Switch(
+    com.originisle.android.ui.liquid.LiquidDropSwitch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = IsleColors.Accent,
-            checkedBorderColor = Color.Transparent,
-            uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = IsleColors.SwitchOff,
-            uncheckedBorderColor = Color.Transparent,
-        ),
     )
 }
 
-/** iOS-style segmented control. */
+/** Elastic Liquid Glass segmented control. */
 @Composable
 fun SegmentedControl(
     options: List<String>,
@@ -282,39 +261,16 @@ fun SegmentedControl(
     track: Color = IsleColors.SurfaceHigh,
     height: Dp = 44.dp,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(14.dp))
-            .background(track)
-            .padding(3.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(if (on) IsleColors.SurfaceHigher else Color.Transparent)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (on) Color.White else IsleColors.TextTertiary,
-                )
-            }
-        }
-    }
+    com.originisle.android.ui.liquid.LiquidSegmentedBar(
+        options = options,
+        selectedIndex = selected,
+        onSelect = onSelect,
+        modifier = modifier,
+        height = height,
+    )
 }
 
-/** A small rounded choice button (delay picker, sample picker). */
+/** A small rounded choice button with liquid droplet press physics. */
 @Composable
 fun ChoiceChip(
     label: String,
@@ -323,22 +279,33 @@ fun ChoiceChip(
     modifier: Modifier = Modifier,
     selectedContainer: Color = IsleColors.Accent,
     selectedContent: Color = Color.White,
-    shape: Shape = RoundedCornerShape(12.dp),
-    height: Dp = 44.dp,
-    horizontalPadding: Dp = 0.dp,
+    shape: Shape = RoundedCornerShape(14.dp),
+    height: Dp = 42.dp,
+    horizontalPadding: Dp = 4.dp,
 ) {
     Box(
         modifier
             .height(height)
             .clip(shape)
-            .background(if (selected) selectedContainer else IsleColors.SurfaceHigh)
+            .background(if (selected) selectedContainer.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.06f))
+            .border(
+                0.8.dp,
+                if (selected) com.originisle.android.ui.liquid.LiquidColors.OceanGlowCyan.copy(alpha = 0.65f)
+                else com.originisle.android.ui.liquid.LiquidColors.GlassBorderSubtle,
+                shape,
+            )
+            .let {
+                with(com.originisle.android.ui.liquid.LiquidColors) {
+                    it
+                }
+            }
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            fontSize = 13.sp,
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (selected) selectedContent else IsleColors.TextChip,
             maxLines = 1,

@@ -7,13 +7,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,6 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalContext
+import com.originisle.android.ui.liquid.LiquidColors
+import com.originisle.android.ui.liquid.LiquidShaderBackground
+import com.originisle.android.ui.liquid.LocalHazeState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.originisle.android.cards.SportsCard
 import com.originisle.android.island.OriginIslandBuilder
 import com.originisle.android.island.PlaygroundService
@@ -101,28 +110,53 @@ private fun Screen() {
         }
     }
 
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF0A0E27), Color(0xFF1A1040), Color(0xFF0B0B0D))),
-        ),
-    ) {
-        Scaffold(containerColor = Color.Transparent) { inner ->
-            Box(Modifier.fillMaxSize().padding(inner)) {
-            if (!onboardingDone) {
-                OnboardingScreen(context, prefs) { onboardingDone = true }
-                return@Box
-            }
-            when (page) {
-                Page.HOME -> HomeScreen(
-                    context, prefs,
-                    onRedoSetup = { onboardingDone = false },
-                    onOpenApps = { page = Page.APPS },
-                    onOpenActivity = { page = Page.ACTIVITY },
-                )
-                Page.APPS -> AppsScreen(context, prefs, onBack = { page = Page.HOME })
-                Page.ACTIVITY -> ActivityScreen(context, onBack = { page = Page.HOME })
+    val hazeState = remember { HazeState() }
+    var touchOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    var touchTriggerId by remember { mutableLongStateOf(0L) }
+
+    CompositionLocalProvider(LocalHazeState provides hazeState) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(LiquidColors.DarkBackground)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                            if (down != null) {
+                                touchOrigin = down.position
+                                touchTriggerId++
+                            }
+                        }
+                    }
+                },
+        ) {
+            LiquidShaderBackground(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = hazeState),
+                touchOrigin = touchOrigin,
+                touchTriggerId = touchTriggerId,
+            )
+            Scaffold(containerColor = Color.Transparent) { inner ->
+                Box(Modifier.fillMaxSize().padding(inner)) {
+                    if (!onboardingDone) {
+                        OnboardingScreen(context, prefs) { onboardingDone = true }
+                        return@Box
+                    }
+                    when (page) {
+                        Page.HOME -> HomeScreen(
+                            context, prefs,
+                            onRedoSetup = { onboardingDone = false },
+                            onOpenApps = { page = Page.APPS },
+                            onOpenActivity = { page = Page.ACTIVITY },
+                        )
+                        Page.APPS -> AppsScreen(context, prefs, onBack = { page = Page.HOME })
+                        Page.ACTIVITY -> ActivityScreen(context, onBack = { page = Page.HOME })
+                    }
+                }
             }
         }
-    }
     }
 }

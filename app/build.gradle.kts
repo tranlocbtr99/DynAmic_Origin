@@ -31,7 +31,7 @@ android {
         applicationId = "com.autonavi.minimap"
         minSdk = 34
         targetSdk = 36
-        versionCode = 150
+        versionCode = 151
         versionName = "3.3.0"
     }
 
@@ -86,6 +86,7 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.haze)
     implementation(libs.androidx.appcompat)
     // Provides the Theme.Material3.* XML theme parents used in themes.xml (not directly imported
     // in Kotlin, but required for the manifest/activity theme resource to resolve).
