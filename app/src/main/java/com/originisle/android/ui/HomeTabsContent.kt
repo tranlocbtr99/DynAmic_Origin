@@ -116,6 +116,8 @@ internal fun LtmoriDashboardShell(
     onLiveLyricsOnChange: (Boolean) -> Unit,
     idleIslandOn: Boolean,
     onIdleIslandOnChange: (Boolean) -> Unit,
+    idleTitle: String,
+    idleText: String,
     geminiTap: Boolean,
     onGeminiTapChange: (Boolean) -> Unit,
     voiceAction: String,
@@ -151,7 +153,6 @@ internal fun LtmoriDashboardShell(
     onOpenPrivacyPolicy: () -> Unit,
     onRedoSetup: () -> Unit,
     onCheckUpdate: () -> Unit,
-    sampleTesterContent: @Composable () -> Unit,
     onRecastAll: () -> Unit,
     onStopAll: () -> Unit,
 ) {
@@ -337,26 +338,17 @@ internal fun LtmoriDashboardShell(
                                     fontWeight = FontWeight.Medium,
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CircleIconButton(
-                                    icon = IsleIcons.Shield,
-                                    contentDescription = "Permissions",
-                                    onClick = onOpenPermissions,
-                                    background = if (listenerOk && batteryOk) LiquidColors.GlassSurfaceDark else LiquidColors.AppleOrange.copy(alpha = 0.25f),
-                                    tint = if (listenerOk && batteryOk) LiquidColors.OceanGlowCyan else LiquidColors.AppleOrange,
-                                )
-                                CircleIconButton(
-                                    icon = IsleIcons.More,
-                                    contentDescription = "More",
-                                    onClick = { moreSheetOpen = true },
-                                    background = LiquidColors.GlassSurfaceDark,
-                                    tint = LiquidColors.TextPrimary,
-                                )
-                            }
+                            CircleIconButton(
+                                icon = IsleIcons.More,
+                                contentDescription = "More",
+                                onClick = { moreSheetOpen = true },
+                                background = LiquidColors.GlassSurfaceDark,
+                                tint = LiquidColors.TextPrimary,
+                            )
                         }
                     }
 
-                    // Hero Island Live Stage + Unified Master Switch + 3 Quick Status Chips
+                    // Hero Island Live Stage + Live Idle Preview + 1 Master Switch + 3 Quick Status Chips
                     item {
                         HeroIslandDashboardCard(
                             context = context,
@@ -365,6 +357,10 @@ internal fun LtmoriDashboardShell(
                             permissionsOk = listenerOk && batteryOk,
                             liquidGlassOn = notifBannerStyle == "liquid_glass" && overlayOk,
                             bankGuardOn = bankGuardOn,
+                            idleIslandOn = idleIslandOn,
+                            idlePreset = idlePreset,
+                            idleTitle = idleTitle,
+                            idleText = idleText,
                             onToggleCast = ::toggleMasterCast,
                             onOpenActivity = onOpenActivity,
                             onOpenPermissions = onOpenPermissions,
@@ -424,53 +420,23 @@ internal fun LtmoriDashboardShell(
                         }
                     }
 
-                    // Quick Action Bar (Recast / Stop / Optimizer / Update)
+                    // Compact Island Control Row (no duplicates with More sheet, no sample launchers)
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LiquidSectionLabel(if (isVi) "Thao tác nhanh" else "Quick Actions")
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                LiquidActionPill(
-                                    text = if (isVi) "Phát lại Đảo" else "Recast All",
-                                    icon = IsleIcons.Refresh,
-                                    active = castOn,
-                                    onClick = onRecastAll,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                LiquidActionPill(
-                                    text = if (isVi) "Xóa Đảo" else "Clear Island",
-                                    icon = IsleIcons.Stop,
-                                    accentColor = LiquidColors.CoralRed,
-                                    onClick = onStopAll,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                LiquidActionPill(
-                                    text = if (isVi) "Tối ưu OriginOS" else "Vivo Optimizer",
-                                    icon = IsleIcons.Bolt,
-                                    accentColor = LiquidColors.ApplePurple,
-                                    onClick = onOpenOptimizer,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                LiquidActionPill(
-                                    text = if (isVi) "Cập nhật OTA" else "Check Update",
-                                    icon = IsleIcons.Download,
-                                    accentColor = LiquidColors.AppleGreen,
-                                    onClick = onCheckUpdate,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-
-                    // Sample Preview Carousel
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LiquidSectionLabel(
-                                title = if (isVi) "Bắn thử mẫu Đảo" else "Try Island Presets",
-                                subtitle = if (isVi) "Chạm vào bất kỳ thẻ nào để xem trực tiếp trên tai thỏ" else "Tap any card to preview live on your notch",
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            LiquidActionPill(
+                                text = if (isVi) "Phát lại Đảo" else "Recast All",
+                                icon = IsleIcons.Refresh,
+                                active = castOn,
+                                onClick = onRecastAll,
+                                modifier = Modifier.weight(1f),
                             )
-                            sampleTesterContent()
+                            LiquidActionPill(
+                                text = if (isVi) "Xóa Đảo" else "Clear Island",
+                                icon = IsleIcons.Stop,
+                                accentColor = LiquidColors.CoralRed,
+                                onClick = onStopAll,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }

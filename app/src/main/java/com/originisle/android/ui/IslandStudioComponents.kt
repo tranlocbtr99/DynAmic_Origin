@@ -1,19 +1,18 @@
 package com.originisle.android.ui
 
-import android.app.Notification
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.drawable.Icon
-import android.net.Uri
-import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,18 +31,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.originisle.android.R
 import com.originisle.android.banner.LiquidGlassBannerManager
 import com.originisle.android.ui.liquid.LiquidColors
 import com.originisle.android.ui.liquid.LiquidDropSwitch
+import com.originisle.android.ui.liquid.LiquidSprings
 import com.originisle.android.ui.liquid.LiquidSurface
 import com.originisle.android.ui.liquid.LiquidWaveSlider
 import com.originisle.android.ui.liquid.liquidPress
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Hero Island Stage 2.0 (Deep Ocean Liquid Glass):
- * Live simulated Dynamic Island pill with pulsing status dot, 1 unified mercury master switch,
- * and 3 quick 1-tap status chips (Permissions / Liquid Glass / BankGuard).
+ * Live interactive Dynamic Island Idle Preview that morphs immediately as the user switches
+ * between all 8 Idle Island presets, paired with 1 unified mercury master switch and 3 status chips.
  */
 @Composable
 fun HeroIslandDashboardCard(
@@ -53,6 +55,10 @@ fun HeroIslandDashboardCard(
     permissionsOk: Boolean,
     liquidGlassOn: Boolean,
     bankGuardOn: Boolean,
+    idleIslandOn: Boolean,
+    idlePreset: String,
+    idleTitle: String,
+    idleText: String,
     onToggleCast: (Boolean) -> Unit,
     onOpenActivity: () -> Unit,
     onOpenPermissions: () -> Unit,
@@ -80,6 +86,14 @@ fun HeroIslandDashboardCard(
         label = "heroDotAlpha",
     )
 
+    val nowTime = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+    val nowDate = remember { SimpleDateFormat("EEE, dd/MM", Locale.getDefault()).format(Date()) }
+    val previewKey = when {
+        !castOn -> "cast_off"
+        !idleIslandOn -> "idle_off"
+        else -> idlePreset
+    }
+
     LiquidSurface(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 26.dp,
@@ -87,61 +101,103 @@ fun HeroIslandDashboardCard(
         accentBorder = rimColor,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Live simulated Dynamic Island pill centered at top
+            // Live Interactive Idle Island Pill Preview centered at top
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    modifier = Modifier
-                        .height(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black)
-                        .border(
-                            1.dp,
-                            if (castOn && connected) LiquidColors.OceanGlowCyan.copy(alpha = 0.7f) else Color(0xFF263547),
-                            CircleShape,
-                        )
-                        .liquidPress(rippleColor = LiquidColors.OceanGlowCyan, onClick = onOpenActivity)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
+                AnimatedContent(
+                    targetState = previewKey,
+                    transitionSpec = {
+                        (fadeIn(tween(180)) + scaleIn(initialScale = 0.9f, animationSpec = LiquidSprings.mercury()))
+                            .togetherWith(fadeOut(tween(120)))
+                    },
+                    label = "liveIdlePreview",
+                ) { key ->
+                    Row(
                         modifier = Modifier
-                            .size(8.dp)
-                            .alpha(if (castOn && connected) dotAlpha else 1f)
+                            .height(36.dp)
                             .clip(CircleShape)
-                            .background(
-                                when {
-                                    castOn && connected -> LiquidColors.AppleGreen
-                                    castOn -> LiquidColors.AppleOrange
-                                    else -> LiquidColors.TextTertiary
-                                },
-                            ),
-                    )
-                    Text(
-                        text = if (castOn && connected) "LTMori Live"
-                        else if (castOn) (if (isVi) "Đang kết nối..." else "Connecting...")
-                        else (if (isVi) "Đảo đang tắt" else "Island Off"),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    )
-                    // Camera punch-hole anchor
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF101520))
-                            .border(1.dp, Color(0xFF243448), CircleShape),
-                    )
-                    Text(
-                        text = if (castOn) "ON" else "OFF",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (castOn) LiquidColors.OceanGlowCyan else LiquidColors.TextSecondary,
-                    )
+                            .background(Color.Black)
+                            .border(
+                                1.dp,
+                                if (castOn && connected) LiquidColors.OceanGlowCyan.copy(alpha = 0.7f) else Color(0xFF263547),
+                                CircleShape,
+                            )
+                            .liquidPress(rippleColor = LiquidColors.OceanGlowCyan, onClick = onOpenActivity)
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        when (key) {
+                            "cast_off" -> {
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(LiquidColors.TextTertiary))
+                                Text(if (isVi) "Đảo đang tắt" else "Island Off", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.7f))
+                                CameraHoleAnchor()
+                                Text("OFF", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LiquidColors.TextSecondary)
+                            }
+                            "idle_off" -> {
+                                Box(Modifier.size(8.dp).alpha(dotAlpha).clip(CircleShape).background(LiquidColors.AppleGreen))
+                                CameraHoleAnchor()
+                                Text(if (isVi) "Đảo chờ: Tắt" else "Idle: Off", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = LiquidColors.TextSecondary)
+                            }
+                            "dot" -> {
+                                Box(Modifier.size(8.dp).alpha(dotAlpha).clip(CircleShape).background(LiquidColors.OceanGlowCyan))
+                                CameraHoleAnchor()
+                                Box(Modifier.size(6.dp))
+                            }
+                            "clock_battery" -> {
+                                Text(nowTime, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                CameraHoleAnchor()
+                                Text(
+                                    "88%",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LiquidColors.AppleGreen,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(LiquidColors.AppleGreen.copy(alpha = 0.2f))
+                                        .padding(horizontal = 7.dp, vertical = 1.dp),
+                                )
+                            }
+                            "ram" -> {
+                                Text("RAM", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LiquidColors.OceanGlowCyan)
+                                CameraHoleAnchor()
+                                Text("6.4 GB", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            }
+                            "network" -> {
+                                Text("↓ 12.4", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = LiquidColors.AppleGreen)
+                                CameraHoleAnchor()
+                                Text("MB/s", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = LiquidColors.TextSecondary)
+                            }
+                            "weather" -> {
+                                Text("☀ 29°", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LiquidColors.AppleYellow)
+                                CameraHoleAnchor()
+                                Text("HCM", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            }
+                            "date_earth" -> {
+                                Text(nowDate, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                CameraHoleAnchor()
+                                Text("🌍", fontSize = 12.sp)
+                            }
+                            else -> { // custom
+                                Box(Modifier.size(8.dp).alpha(dotAlpha).clip(CircleShape).background(LiquidColors.AppleGreen))
+                                Text(
+                                    idleTitle.ifBlank { "LTMori" }.take(12),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                )
+                                CameraHoleAnchor()
+                                Text(
+                                    idleText.ifBlank { if (isVi) "Đang chờ" else "Idle" }.take(10),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LiquidColors.OceanGlowCyan,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -206,6 +262,17 @@ fun HeroIslandDashboardCard(
             }
         }
     }
+}
+
+@Composable
+private fun CameraHoleAnchor() {
+    Box(
+        modifier = Modifier
+            .size(12.dp)
+            .clip(CircleShape)
+            .background(Color(0xFF101520))
+            .border(1.dp, Color(0xFF243448), CircleShape),
+    )
 }
 
 @Composable
@@ -476,72 +543,6 @@ fun LiquidGlassStudioSection(
                     motionOn = it
                     prefs.edit().putBoolean("liquid_glass_motion", it).apply()
                 },
-            )
-        }
-
-        // 6. One-Tap Live Test Button
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            LiquidColors.OceanGlowPrimary.copy(alpha = 0.35f),
-                            LiquidColors.OceanGlowCyan.copy(alpha = 0.25f),
-                        ),
-                    ),
-                )
-                .border(1.dp, LiquidColors.OceanGlowCyan.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                .liquidPress(rippleColor = LiquidColors.OceanGlowCyan) {
-                    if (!Settings.canDrawOverlays(context)) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:${context.packageName}"),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                        return@liquidPress
-                    }
-                    val demoIcon = Icon.createWithResource(context, R.mipmap.ic_launcher_round)
-                    val dummyPi = PendingIntent.getBroadcast(
-                        context,
-                        9091,
-                        Intent("com.originisle.android.DEMO_ACTION").setPackage(context.packageName),
-                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                    )
-                    val replyAction = Notification.Action.Builder(
-                        Icon.createWithResource(context, R.drawable.ic_chat),
-                        if (isVi) "Trả lời" else "Reply",
-                        dummyPi,
-                    ).build()
-                    val readAction = Notification.Action.Builder(
-                        Icon.createWithResource(context, R.drawable.ic_chat),
-                        if (isVi) "Đã đọc" else "Mark read",
-                        dummyPi,
-                    ).build()
-                    LiquidGlassBannerManager.show(
-                        context = context,
-                        title = if (isVi) "Nguyễn Minh Hùng" else "Alex Nguyen",
-                        text = if (isVi) "Thử nghiệm Kính Lỏng 3.0 ($theme · $transparency%)" else "Testing Liquid Glass 3.0 ($theme · $transparency%)",
-                        appLabel = "Zalo",
-                        avatarIcon = demoIcon,
-                        appIcon = demoIcon,
-                        packageName = "com.zing.zalo",
-                        actions = listOf(replyAction, readAction),
-                        forceShowForPreview = true,
-                    )
-                }
-                .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                if (isVi) "✨ Bắn thử Kính Lỏng 3.0 ngay" else "✨ Test Liquid Glass 3.0 Now",
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
             )
         }
     }

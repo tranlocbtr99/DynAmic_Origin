@@ -490,6 +490,8 @@ fun HomeScreen(
         onLiveLyricsOnChange = { liveLyricsOn = it },
         idleIslandOn = idleIslandOn,
         onIdleIslandOnChange = { idleIslandOn = it },
+        idleTitle = idleTitle,
+        idleText = idleText,
         geminiTap = geminiTap,
         onGeminiTapChange = { geminiTap = it },
         voiceAction = voiceAction,
@@ -556,7 +558,6 @@ fun HomeScreen(
                 }
             }
         },
-        sampleTesterContent = { SampleTester(context) },
         onRecastAll = { recastAll(context) },
         onStopAll = { stopAll(context) },
     )
