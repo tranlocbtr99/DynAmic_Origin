@@ -28,7 +28,9 @@ import androidx.compose.ui.platform.LocalContext
 import com.originisle.android.ui.liquid.LiquidColors
 import com.originisle.android.ui.liquid.LiquidShaderBackground
 import com.originisle.android.ui.liquid.LocalHazeState
+import com.originisle.android.ui.liquid.OceanHazeStyle
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.LocalHazeStyle
 import dev.chrisbanes.haze.hazeSource
 import com.originisle.android.cards.SportsCard
 import com.originisle.android.island.OriginIslandBuilder
@@ -114,7 +116,10 @@ private fun Screen() {
     var touchOrigin by remember { mutableStateOf(Offset.Unspecified) }
     var touchTriggerId by remember { mutableLongStateOf(0L) }
 
-    CompositionLocalProvider(LocalHazeState provides hazeState) {
+    CompositionLocalProvider(
+        LocalHazeState provides hazeState,
+        LocalHazeStyle provides OceanHazeStyle,
+    ) {
         Box(
             Modifier
                 .fillMaxSize()

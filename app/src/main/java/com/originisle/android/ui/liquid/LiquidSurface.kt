@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -70,6 +72,19 @@ import kotlin.math.sin
 
 /** Shared HazeState provided by MainActivity so every LiquidSurface refracts the AGSL ocean. */
 val LocalHazeState = compositionLocalOf<HazeState?> { null }
+
+/** Explicit Haze 1.2.x styles with non-unspecified backgroundColor so drawEffectWithGraphicsLayer never throws. */
+val OceanHazeStyle = HazeStyle(
+    backgroundColor = LiquidColors.DarkBackground,
+    tint = HazeTint(LiquidColors.GlassSurfaceDark),
+    blurRadius = 20.dp,
+)
+
+val DockHazeStyle = HazeStyle(
+    backgroundColor = LiquidColors.DarkBackground,
+    tint = HazeTint(Color(0x8009182E)),
+    blurRadius = 24.dp,
+)
 
 /**
  * True Liquid Glass card: live backdrop blur via `hazeEffect` + Fresnel hairline border + ambient shadow.
@@ -85,7 +100,7 @@ fun LiquidSurface(
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val glassModifier = if (hazeState != null) {
-        modifier.clip(shape).hazeEffect(state = hazeState)
+        modifier.clip(shape).hazeEffect(state = hazeState, style = OceanHazeStyle)
     } else {
         modifier.clip(shape)
     }
@@ -151,7 +166,7 @@ fun LiquidBentoTile(
     )
 
     val baseMod = if (hazeState != null) {
-        modifier.clip(shape).hazeEffect(state = hazeState)
+        modifier.clip(shape).hazeEffect(state = hazeState, style = OceanHazeStyle)
     } else {
         modifier.clip(shape)
     }
@@ -597,7 +612,7 @@ fun LiquidGlassDock(
                 spotColor = Color.Black.copy(alpha = 0.8f),
             )
             .clip(pillShape)
-            .let { if (hazeState != null) it.hazeEffect(state = hazeState) else it }
+            .let { if (hazeState != null) it.hazeEffect(state = hazeState, style = DockHazeStyle) else it }
             .background(
                 Brush.verticalGradient(
                     listOf(
