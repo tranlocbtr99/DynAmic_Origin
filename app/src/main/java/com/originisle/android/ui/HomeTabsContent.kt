@@ -248,54 +248,6 @@ internal fun LtmoriDashboardShell(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Spacer(Modifier.height(2.dp))
-                // Compact Support / Donate Info
-                LiquidSurface(
-                    cornerRadius = 18.dp,
-                    contentPadding = PaddingValues(14.dp),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            if (isVi) "Ủng hộ & Góp ý Nhà Phát Triển (LocTM)" else "Support & Feedback (LocTM)",
-                            color = LiquidColors.TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "Techcombank · 4444444790 · TRAN MINH LOC\nGmail: tranlocbtr99@gmail.com",
-                            color = LiquidColors.TextSecondary,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                            LiquidActionPill(
-                                text = if (isVi) "Chép STK" else "Copy Bank",
-                                accentColor = LiquidColors.AppleGreen,
-                                active = true,
-                                onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("STK", "4444444790"))
-                                    Toast.makeText(context, "Đã sao chép STK: 4444444790", Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            LiquidActionPill(
-                                text = if (isVi) "Gửi Gmail" else "Email",
-                                accentColor = LiquidColors.OceanGlowCyan,
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:tranlocbtr99@gmail.com"))
-                                                .putExtra(Intent.EXTRA_SUBJECT, "Góp ý LTMori v$appVersion")
-                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
             }
         }
     }
@@ -420,7 +372,7 @@ internal fun LtmoriDashboardShell(
                         }
                     }
 
-                    // Compact Island Control Row (no duplicates with More sheet, no sample launchers)
+                    // Compact Island Control Row
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             LiquidActionPill(
@@ -437,6 +389,84 @@ internal fun LtmoriDashboardShell(
                                 onClick = onStopAll,
                                 modifier = Modifier.weight(1f),
                             )
+                        }
+                    }
+
+                    // Support Author & Bug Feedback Card directly on Home
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LiquidSectionLabel(
+                                title = if (isVi) "Ủng hộ tác giả & Góp ý sửa lỗi" else "Support Author & Bug Feedback",
+                            )
+                            LiquidSurface(
+                                cornerRadius = 22.dp,
+                                contentPadding = PaddingValues(15.dp),
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        IconTile(IsleIcons.Heart, IsleColors.TileAmber, size = 34.dp)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                if (isVi) "LocTM · Nhà phát triển LTMori" else "LocTM · LTMori Developer",
+                                                color = LiquidColors.TextPrimary,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Text(
+                                                "Techcombank · 4444444790 · TRAN MINH LOC",
+                                                color = LiquidColors.TextSecondary,
+                                                fontSize = 11.5.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        LiquidActionPill(
+                                            text = if (isVi) "Ủng hộ (Chép STK)" else "Donate (Copy Bank)",
+                                            icon = IsleIcons.Heart,
+                                            accentColor = LiquidColors.AppleGreen,
+                                            active = true,
+                                            onClick = {
+                                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                cm.setPrimaryClip(ClipData.newPlainText("STK", "4444444790"))
+                                                Toast.makeText(
+                                                    context,
+                                                    if (isVi) "Đã sao chép STK Techcombank: 4444444790" else "Copied Techcombank: 4444444790",
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        LiquidActionPill(
+                                            text = if (isVi) "Góp ý / Báo lỗi" else "Report Bug",
+                                            icon = IsleIcons.Send,
+                                            accentColor = LiquidColors.OceanGlowCyan,
+                                            onClick = {
+                                                runCatching {
+                                                    context.startActivity(
+                                                        Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:tranlocbtr99@gmail.com"))
+                                                            .putExtra(Intent.EXTRA_SUBJECT, "Góp ý / Báo lỗi LTMori v$appVersion")
+                                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                    )
+                                                }.onFailure {
+                                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    cm.setPrimaryClip(ClipData.newPlainText("Email", "tranlocbtr99@gmail.com"))
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (isVi) "Đã sao chép Gmail: tranlocbtr99@gmail.com" else "Copied email: tranlocbtr99@gmail.com",
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
